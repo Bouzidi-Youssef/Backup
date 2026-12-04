@@ -152,15 +152,15 @@ install_tree() {
 # that depends on them runs.
 #
 # `wallpapers.zip` is NOT committed to git; it is published as a GitHub
-# Release asset. On a private repo, downloading it needs `gh` auth (or a
-# token via WALLPAPER_ZIP_URL + GITHUB_TOKEN).
+# Release asset. Public repo: plain curl works, no gh/token needed.
+# Private repo: needs `gh auth login` or GITHUB_TOKEN.
 #
 # Source order:
 #   1. $BACKUP_DIR/wallpapers/        already unzipped
 #   2. $WALLPAPER_ZIP                 explicit path to a wallpaper zip
 #   3. $BACKUP_DIR/wallpapers.zip     a zip sitting in the backup (not in git)
 #   4. $WALLPAPER_ZIP_URL             downloaded with curl, then extracted
-#   5. GitHub Release asset wallpapers.zip via `gh release download -p wallpapers.zip`
+#   5. GitHub Release asset wallpapers.zip (public curl URL; gh as fallback)
 #
 # The zip may contain a top-level wallpapers/ directory or bare image files;
 # both are handled. Extraction goes to a temporary directory and only then
@@ -168,24 +168,32 @@ install_tree() {
 # truncated wallpaper store. In dry-run nothing is changed.
 #
 # Optional env:
-#   WALLPAPER_REPO         owner/repo for `gh -R` (default: infer from origin)
-#   WALLPAPER_RELEASE_TAG  release tag (default: latest release)
-#   GITHUB_TOKEN / GH_TOKEN  bearer token for curl WALLPAPER_ZIP_URL downloads
+#   WALLPAPER_REPO         owner/repo (default: Bouzidi-Youssef/Backup)
+#   WALLPAPER_RELEASE_TAG  release tag (default: wallpapers)
+#   GITHUB_TOKEN / GH_TOKEN  bearer token for private repos
 fetch_wallpapers() {
   local backup_dir=${BACKUP_DIR:?BACKUP_DIR is not set}
   local dest="$backup_dir/wallpapers"
   local zip="${WALLPAPER_ZIP:-}"
   local url="${WALLPAPER_ZIP_URL:-}"
   local repo_zip="$backup_dir/wallpapers.zip"
-  local repo="${WALLPAPER_REPO:-}"
-  local tag="${WALLPAPER_RELEASE_TAG:-}"
+  local repo="${WALLPAPER_REPO:-Bouzidi-Youssef/Backup}"
+  local tag="${WALLPAPER_RELEASE_TAG:-wallpapers}"
   local token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
   local tmp downloaded="" src
+
+  # reuse gh auth token for private repos when no explicit token is set
+  if [[ -z $token ]] && command -v gh >/dev/null 2>&1; then
+    token=$(gh auth token 2>/dev/null) || token=""
+  fi
 
   # 1. already unzipped?
   if [[ -d $dest ]] && [[ -n $(find "$dest" -mindepth 1 -print -quit 2>/dev/null) ]]; then
     return 0
   fi
+
+  # default to the public GitHub release asset URL
+  [[ -n $url ]] || url="https://github.com/${repo}/releases/download/${tag}/wallpapers.zip"
 
   # dry-run: report source, change nothing.
   if (( DRY_RUN )); then
@@ -193,15 +201,9 @@ fetch_wallpapers() {
       printf '%s[dry-run]%s extract wallpaper zip %q -> %q\n' "$C_DIM" "$C_RESET" "$zip" "$dest"
     elif [[ -f $repo_zip ]]; then
       printf '%s[dry-run]%s extract wallpaper zip %q -> %q\n' "$C_DIM" "$C_RESET" "$repo_zip" "$dest"
-    elif [[ -n $url ]]; then
+    else
       printf '%s[dry-run]%s curl -fL %q -o <tmp>\n' "$C_DIM" "$C_RESET" "$url"
       printf '%s[dry-run]%s extract downloaded wallpaper zip -> %q\n' "$C_DIM" "$C_RESET" "$dest"
-    elif command -v gh >/dev/null 2>&1; then
-      printf '%s[dry-run]%s gh release download -p wallpapers.zip%s%s -> <tmp>\n' "$C_DIM" "$C_RESET" \
-        "${repo:+ -R $repo}" "${tag:+ $tag}"
-      printf '%s[dry-run]%s extract downloaded wallpaper zip -> %q\n' "$C_DIM" "$C_RESET" "$dest"
-    else
-      die "No wallpapers: need $dest/, $repo_zip, WALLPAPER_ZIP, WALLPAPER_ZIP_URL, or a GitHub Release asset wallpapers.zip (gh)"
     fi
     return 0
   fi
@@ -209,10 +211,9 @@ fetch_wallpapers() {
   # resolve a zip source
   if [[ -n $zip ]]; then
     [[ -f $zip ]] || die "WALLPAPER_ZIP not found: $zip"
-    zip=$zip
   elif [[ -f $repo_zip ]]; then
     zip=$repo_zip
-  elif [[ -n $url ]]; then
+  else
     require_cmd curl
     downloaded=$(mktemp "${TMPDIR:-/tmp}/wallpapers.XXXXXX.zip")
     info "Downloading wallpapers: $url"
@@ -220,27 +221,21 @@ fetch_wallpapers() {
     [[ -n $token ]] && curl_args+=(-H "Authorization: Bearer $token")
     if ! curl "${curl_args[@]}" "$url"; then
       rm -f "$downloaded"
-      die "Failed to download wallpaper zip: $url"
+      # private repo fallback: use gh auth if available
+      if command -v gh >/dev/null 2>&1; then
+        info "curl download failed; trying gh release download..."
+        local args=(release download -p wallpapers.zip -O "$downloaded" --clobber -R "$repo")
+        [[ -n $tag ]] && args+=("$tag")
+        if ! (cd "$backup_dir" && gh "${args[@]}"); then
+          rm -f "$downloaded"
+          die "Failed to download wallpapers.zip (tried $url and gh release download)"
+        fi
+      else
+        die "Failed to download wallpaper zip: $url (for a private repo set GITHUB_TOKEN or install gh)"
+      fi
     fi
     [[ -s $downloaded ]] || { rm -f "$downloaded"; die "Downloaded wallpaper zip is empty"; }
     zip=$downloaded
-  else
-    # GitHub Release asset on a private repo: `gh` uses your existing gh auth.
-    if command -v gh >/dev/null 2>&1; then
-      downloaded=$(mktemp "${TMPDIR:-/tmp}/wallpapers.XXXXXX.zip")
-      local args=(release download -p wallpapers.zip -O "$downloaded" --clobber)
-      [[ -n $repo ]] && args+=(-R "$repo")
-      [[ -n $tag ]] && args+=("$tag")
-      info "Downloading wallpapers.zip release asset"
-      if ! (cd "$backup_dir" && gh "${args[@]}"); then
-        rm -f "$downloaded"
-        die "Failed to download wallpapers.zip release asset (is gh authenticated? is it pushed? try WALLPAPER_RELEASE_TAG=... or WALLPAPER_REPO=...)"
-      fi
-      [[ -s $downloaded ]] || { rm -f "$downloaded"; die "Downloaded wallpaper zip is empty"; }
-      zip=$downloaded
-    else
-      die "No wallpapers: need $dest/, $repo_zip, WALLPAPER_ZIP, WALLPAPER_ZIP_URL, or a GitHub Release asset wallpapers.zip (install gh)"
-    fi
   fi
 
   require_cmd unzip
@@ -275,35 +270,43 @@ fetch_wallpapers() {
 # fetch_apps
 # Ensure $BACKUP_DIR/apps/ exists, extracting apps.zip before any step that
 # needs app payloads. apps.zip is NOT committed to git; it is published as a
-# GitHub Release asset (alongside wallpapers.zip). On a private repo,
-# downloading needs `gh` auth (or APPS_ZIP_URL + GITHUB_TOKEN).
+# GitHub Release asset (alongside wallpapers.zip). Public repo: plain curl
+# works, no gh/token needed. Private repo: needs gh auth or GITHUB_TOKEN.
 #
 # Source order:
 #   1. $BACKUP_DIR/apps/                 already unzipped
 #   2. $APPS_ZIP                         explicit path to an apps zip
 #   3. $BACKUP_DIR/apps.zip              a zip sitting in the backup (not in git)
 #   4. $APPS_ZIP_URL                     downloaded with curl, then extracted
-#   5. GitHub Release asset apps.zip via `gh release download -p apps.zip`
+#   5. GitHub Release asset apps.zip (public curl URL; gh as fallback)
 #
 # Optional env:
-#   APPS_REPO         owner/repo for `gh -R` (default: infer from origin)
-#   APPS_RELEASE_TAG  release tag (default: wallpapers, or latest if empty is used explicitly)
-#   GITHUB_TOKEN / GH_TOKEN  bearer token for curl APPS_ZIP_URL downloads
+#   APPS_REPO         owner/repo (default: Bouzidi-Youssef/Backup)
+#   APPS_RELEASE_TAG  release tag (default: wallpapers)
+#   GITHUB_TOKEN / GH_TOKEN  bearer token for private repos
 fetch_apps() {
   local backup_dir=${BACKUP_DIR:?BACKUP_DIR is not set}
   local dest="$backup_dir/apps"
   local zip="${APPS_ZIP:-}"
   local url="${APPS_ZIP_URL:-}"
   local repo_zip="$backup_dir/apps.zip"
-  local repo="${APPS_REPO:-}"
-  local tag="${APPS_RELEASE_TAG-wallpapers}"
+  local repo="${APPS_REPO:-Bouzidi-Youssef/Backup}"
+  local tag="${APPS_RELEASE_TAG:-wallpapers}"
   local token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
   local tmp downloaded="" src
+
+  # reuse gh auth token for private repos when no explicit token is set
+  if [[ -z $token ]] && command -v gh >/dev/null 2>&1; then
+    token=$(gh auth token 2>/dev/null) || token=""
+  fi
 
   # 1. already unzipped?
   if [[ -d $dest ]] && [[ -n $(find "$dest" -mindepth 1 -print -quit 2>/dev/null) ]]; then
     return 0
   fi
+
+  # default to the public GitHub release asset URL
+  [[ -n $url ]] || url="https://github.com/${repo}/releases/download/${tag}/apps.zip"
 
   # dry-run: report source, change nothing.
   if (( DRY_RUN )); then
@@ -311,15 +314,9 @@ fetch_apps() {
       printf '%s[dry-run]%s extract apps zip %q -> %q\n' "$C_DIM" "$C_RESET" "$zip" "$dest"
     elif [[ -f $repo_zip ]]; then
       printf '%s[dry-run]%s extract apps zip %q -> %q\n' "$C_DIM" "$C_RESET" "$repo_zip" "$dest"
-    elif [[ -n $url ]]; then
+    else
       printf '%s[dry-run]%s curl -fL %q -o <tmp>\n' "$C_DIM" "$C_RESET" "$url"
       printf '%s[dry-run]%s extract downloaded apps zip -> %q\n' "$C_DIM" "$C_RESET" "$dest"
-    elif command -v gh >/dev/null 2>&1; then
-      printf '%s[dry-run]%s gh release download -p apps.zip%s%s -> <tmp>\n' "$C_DIM" "$C_RESET" \
-        "${repo:+ -R $repo}" "${tag:+ $tag}"
-      printf '%s[dry-run]%s extract downloaded apps zip -> %q\n' "$C_DIM" "$C_RESET" "$dest"
-    else
-      die "No apps: need $dest/, $repo_zip, APPS_ZIP, APPS_ZIP_URL, or a GitHub Release asset apps.zip (gh)"
     fi
     return 0
   fi
@@ -327,10 +324,9 @@ fetch_apps() {
   # resolve a zip source
   if [[ -n $zip ]]; then
     [[ -f $zip ]] || die "APPS_ZIP not found: $zip"
-    zip=$zip
   elif [[ -f $repo_zip ]]; then
     zip=$repo_zip
-  elif [[ -n $url ]]; then
+  else
     require_cmd curl
     downloaded=$(mktemp "${TMPDIR:-/tmp}/apps.XXXXXX.zip")
     info "Downloading apps: $url"
@@ -338,26 +334,21 @@ fetch_apps() {
     [[ -n $token ]] && curl_args+=(-H "Authorization: Bearer $token")
     if ! curl "${curl_args[@]}" "$url"; then
       rm -f "$downloaded"
-      die "Failed to download apps zip: $url"
+      # private repo fallback: use gh auth if available
+      if command -v gh >/dev/null 2>&1; then
+        info "curl download failed; trying gh release download..."
+        local args=(release download -p apps.zip -O "$downloaded" --clobber -R "$repo")
+        [[ -n $tag ]] && args+=("$tag")
+        if ! (cd "$backup_dir" && gh "${args[@]}"); then
+          rm -f "$downloaded"
+          die "Failed to download apps.zip (tried $url and gh release download)"
+        fi
+      else
+        die "Failed to download apps zip: $url (for a private repo set GITHUB_TOKEN or install gh)"
+      fi
     fi
     [[ -s $downloaded ]] || { rm -f "$downloaded"; die "Downloaded apps zip is empty"; }
     zip=$downloaded
-  else
-    if command -v gh >/dev/null 2>&1; then
-      downloaded=$(mktemp "${TMPDIR:-/tmp}/apps.XXXXXX.zip")
-      local args=(release download -p apps.zip -O "$downloaded" --clobber)
-      [[ -n $repo ]] && args+=(-R "$repo")
-      [[ -n $tag ]] && args+=("$tag")
-      info "Downloading apps.zip release asset"
-      if ! (cd "$backup_dir" && gh "${args[@]}"); then
-        rm -f "$downloaded"
-        die "Failed to download apps.zip release asset (is gh authenticated? is it pushed? try APPS_RELEASE_TAG=... or APPS_REPO=...)"
-      fi
-      [[ -s $downloaded ]] || { rm -f "$downloaded"; die "Downloaded apps zip is empty"; }
-      zip=$downloaded
-    else
-      die "No apps: need $dest/, $repo_zip, APPS_ZIP, APPS_ZIP_URL, or a GitHub Release asset apps.zip (install gh)"
-    fi
   fi
 
   require_cmd unzip

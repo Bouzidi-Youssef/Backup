@@ -66,6 +66,22 @@ steps depend on what it installs:
   setting is on or when the selector's "open_in_new" button is used; the
   default is the Quickshell wallpaper grid.
 
+## One-line install
+
+Public repo:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Bouzidi-Youssef/Backup/main/bootstrap.sh | bash
+```
+
+Dry-run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Bouzidi-Youssef/Backup/main/bootstrap.sh | bash -s -- --dry-run
+```
+
+Private repo: prefix with `GITHUB_TOKEN=$(gh auth token)` (and add the auth header to curl), or run `gh auth login` first.
+
 ## Wallpaper zip
 
 `steps/20-theme.sh` needs the wallpaper files. `install.sh` calls
@@ -76,20 +92,17 @@ order:
 2. `$WALLPAPER_ZIP` (a local wallpaper zip);
 3. `$BACKUP_DIR/wallpapers.zip` (a zip sitting in the backup, not in git);
 4. `$WALLPAPER_ZIP_URL` (downloaded with `curl`);
-5. **`wallpapers.zip` pushed as a GitHub Release asset**, downloaded with
-   `gh release download -p wallpapers.zip` (uses your existing `gh` auth).
+5. the public GitHub Release asset URL (plain `curl`, no auth for public repos);
+   falls back to `gh release download` if curl fails and `gh` is available.
 
 The zip may contain a top-level `wallpapers/` directory or bare images. It's
 extracted to a temporary directory first, then populated into
 `$BACKUP_DIR/wallpapers/`. A dry-run changes nothing.
 
 **`wallpapers.zip` is NOT committed to git**; it's published as a GitHub
-Release asset. (`wallpapers.zip` is ~534 MB, which exceeds GitHub's 100 MB
-per-file limit for regular git objects.) The extracted `wallpapers/` is not
-committed either. On a private repo, downloading the asset needs `gh auth
-login`, or `WALLPAPER_ZIP_URL` + `GITHUB_TOKEN`. Optional env:
-`WALLPAPER_REPO=owner/repo`, `WALLPAPER_RELEASE_TAG=<tag>` (default: latest
-release).
+Release asset. The extracted `wallpapers/` is not committed either.
+Defaults: `WALLPAPER_REPO=Bouzidi-Youssef/Backup`, `WALLPAPER_RELEASE_TAG=wallpapers`.
+For private repos set `GITHUB_TOKEN`/`GH_TOKEN` or use `gh auth login`.
 
 ## Wallpaper rendering
 
@@ -118,9 +131,10 @@ do the same so Nautilus keeps the icons after a mode switch.
 `apps/` is not committed to git. `apps.zip` is pushed as a GitHub Release
 asset (alongside `wallpapers.zip`). `install.sh` calls `fetch_apps` before
 app steps; it extracts `apps.zip` to `apps/`. Source order:
-`apps/`, `$APPS_ZIP`, `apps.zip`, `$APPS_ZIP_URL`, then `gh release download
--p apps.zip`. Optional env: `APPS_REPO`, `APPS_RELEASE_TAG` (default
-`wallpapers`), `GITHUB_TOKEN`. The zip contains only Aseprite + Casio plus
+`apps/`, `$APPS_ZIP`, `apps.zip`, `$APPS_ZIP_URL`, then the public release
+URL (plain `curl`, no auth for public repos), then `gh release download` as
+fallback. Defaults: `APPS_REPO=Bouzidi-Youssef/Backup`,
+`APPS_RELEASE_TAG=wallpapers`. The zip contains only Aseprite + Casio plus
 the small Nautilus and wallpaper-cycling payloads; no Antigravity.
 
 ## VS Code extensions
