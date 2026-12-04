@@ -1,108 +1,170 @@
 # Omarchy restore backup
 
-`install.sh` replays this directory onto a fresh Omarchy install. The comments
-in `install.sh` and `steps/*.sh` describe the full behavior; this file records
-the one non-obvious package decision.
+Personal Omarchy (Arch/Hyprland) desktop restore. One command downloads this
+repo, pulls the large assets, and applies the config/apps/theme on a fresh
+Omarchy install.
 
-## Quickshell and Caelestia
-
-Omarchy ships `quickshell` (a git build). Caelestia's AUR package,
-`caelestia-shell`, declares a dependency on `quickshell-git`, which conflicts
-with `quickshell`. Installing it as-is replaces Omarchy's package and makes
-later `omarchy update` / `yay -Sua` runs stop on the conflict.
-
-This backup avoids that:
-
-- `packages/repo.txt` keeps Omarchy's `quickshell`.
-- `steps/40-packages.sh` builds `caelestia-shell` from the AUR PKGBUILD with
-  that one dependency rewritten from `quickshell-git` to `quickshell`.
-- `caelestia-shell` is added to `IgnorePkg` in `/etc/pacman.conf`, so normal
-  upgrades leave it alone instead of pulling `quickshell-git` back in.
-
-### Updating Caelestia shell
-
-`omarchy update` and `yay -Sua` will deliberately skip `caelestia-shell`. To
-update it, run:
-
-    caelestia-shell-update
-
-That fetches the current AUR PKGBUILD, rewrites the dependency, and rebuilds
-the package. If the PKGBUILD changes shape, the script stops instead of
-installing a conflicting package. `caelestia-cli` is not affected and updates
-normally through yay.
-
-The shell itself runs on Omarchy's `quickshell` (the `omarchy/quickshell`
-package, a git snapshot). Do not switch to `extra/quickshell`: Caelestia
-explicitly requires a git build, not the tagged release.
-
-## Desktop defaults
-
-`steps/05-desktop.sh` runs before the Hyprland and theme steps because later
-steps depend on what it installs:
-
-- The dock is turned off first (`omarchy dock visibility off`), so it is
-  already hidden for the rest of the install and the next login.
-- Folio is removed (it and Nautilus both own
-  `org.freedesktop.FileManager1.service`), then Nautilus, Yaru purple icons,
-  `nautilus-open-any-terminal`, Foot, and hyprpaper are installed.
-- The `omarchy-launch-files{,-cwd}` wrappers go to `/usr/local/bin`, and the
-  Yaru theme hook is installed before `20-theme` runs `omarchy-theme-set`.
-- The terminal keybinds use `omarchy-launch-terminal`, which resolves the
-  default terminal from `xdg-terminals.list` (Foot on Omarchy) instead of
-  hardcoding alacritty.
-
-### end4
-
-- `dolphin` is installed for end4: its dock and launcher pin
-  `org.kde.dolphin`, and end4 expects it as its file manager. Nautilus stays
-  the system default for `inode/directory` (SUPER+SHIFT+F and
-  `omarchy-launch-files`); `40-packages` re-asserts that after installing
-  Dolphin.
-- end4's wallpaper picker is on SUPER+CTRL+SPACE. The end4 mode unbinds
-  Omarchy's SUPER+CTRL+SPACE (background menu) and SUPER+SHIFT+T (btop) so the
-  end4 selector is the only thing on that chord.
-- The plain "Look in: … File name:" window is end4's *system file picker*
-  (`kdialog`), not Dolphin. It appears when end4's "Use system file picker"
-  setting is on or when the selector's "open_in_new" button is used; the
-  default is the Quickshell wallpaper grid.
-
-## One-line install
-
-Public repo:
+## Install
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Bouzidi-Youssef/Backup/main/bootstrap.sh | bash
 ```
 
-Dry-run:
+Dry-run first (no changes, no sudo, nothing downloaded except the bootstrap
+itself):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Bouzidi-Youssef/Backup/main/bootstrap.sh | bash -s -- --dry-run
 ```
 
-Private repo: prefix with `GITHUB_TOKEN=$(gh auth token)` (and add the auth header to curl), or run `gh auth login` first.
+Requirements: Arch/Omarchy, `bash`, `curl`, `git`, `unzip`. The real install
+asks for `sudo` once (for packages and a few `/usr/local/bin` helpers). Private
+repo: run `gh auth login` or set `GITHUB_TOKEN` before the command.
 
-## Wallpaper zip
+## What it does (in order)
 
-`steps/20-theme.sh` needs the wallpaper files. `install.sh` calls
-`fetch_wallpapers` before any step that depends on wallpapers. It uses, in
-order:
+`bootstrap.sh` clones/updates this repo to
+`~/.local/share/omarchy-backup` (`BACKUP_DEST` overrides it) and runs
+`install.sh -y`.
 
-1. `$BACKUP_DIR/wallpapers/` if it already has files;
-2. `$WALLPAPER_ZIP` (a local wallpaper zip);
-3. `$BACKUP_DIR/wallpapers.zip` (a zip sitting in the backup, not in git);
-4. `$WALLPAPER_ZIP_URL` (downloaded with `curl`);
-5. the public GitHub Release asset URL (plain `curl`, no auth for public repos);
-   falls back to `gh release download` if curl fails and `gh` is available.
+`install.sh` then:
 
-The zip may contain a top-level `wallpapers/` directory or bare images. It's
-extracted to a temporary directory first, then populated into
-`$BACKUP_DIR/wallpapers/`. A dry-run changes nothing.
+1. **Fetches large assets before any step uses them.**
+   - `apps.zip` (Aseprite + Casio emulator + small Nautilus/wallpaper helper
+     payloads) is downloaded from the GitHub Release asset and extracted to
+     `apps/`.
+   - `wallpapers.zip` is downloaded from the GitHub Release asset and extracted
+     to `wallpapers/`.
+   - Source order for each: existing local dir, explicit `$APPS_ZIP` /
+     `$WALLPAPER_ZIP`, local zip file, explicit `$APPS_ZIP_URL` /
+     `$WALLPAPER_ZIP_URL`, then the public release URL
+     (`Bouzidi-Youssef/Backup`, tag `wallpapers`) via plain `curl`; `gh
+     release download` is used as a fallback. Existing extracted dirs are
+     reused.
 
-**`wallpapers.zip` is NOT committed to git**; it's published as a GitHub
-Release asset. The extracted `wallpapers/` is not committed either.
-Defaults: `WALLPAPER_REPO=Bouzidi-Youssef/Backup`, `WALLPAPER_RELEASE_TAG=wallpapers`.
-For private repos set `GITHUB_TOKEN`/`GH_TOKEN` or use `gh auth login`.
+2. **Asks for sudo once** (kept alive for the run) and creates a safety backup
+   dir at `~/.local/state/omarchy-restore/<timestamp>`.
+
+3. **Runs the restore steps in this order:**
+
+   1. `steps/05-desktop.sh` — desktop defaults
+      - Turns the Omarchy dock off (`omarchy-dock visibility off`).
+      - Removes Folio (conflicts with Nautilus over
+        `org.freedesktop.FileManager1.service`).
+      - Installs `nautilus`, `yaru-icon-theme`, `nautilus-open-any-terminal`,
+        `foot`, `hyprpaper`.
+      - Installs `omarchy-launch-files` / `omarchy-launch-files-cwd` wrappers to
+        `/usr/local/bin` and makes Nautilus the default file manager
+        (`inode/directory`).
+      - Installs the Yaru-purple theme hook and sets Yaru purple icons.
+      - Configures `nautilus-open-any-terminal` to use Foot.
+
+   2. `steps/10-hypr.sh` — Hyprland config
+      - Installs Hyprland config files (`autostart`, `bindings`, `input`,
+        `looknfeel`, `monitors`, `hypridle/lock/paper/sunset`, rules, env,
+        scripts, etc.) into `~/.config/hypr/`.
+      - Leaves `mode.lua`/mode symlinks to the mode step.
+      - Restarts `hypridle`/`hyprsunset` when the Omarchy session is running.
+
+   3. `steps/20-theme.sh` — theme + wallpapers
+      - Copies wallpapers into `~/Wallpapers` and links Omarchy/Caelestia/end4
+        background locations to that store (no duplicates).
+      - Installs the `catppuccin-dark` theme into
+        `~/.config/omarchy/themes/catppuccin-dark`.
+      - Applies it with `omarchy-theme-set catppuccin-dark`.
+      - Sets the skeleton wallpaper as the current background.
+
+   4. `steps/30-modes.sh` — Omarchy/Caelestia/end4 modes
+      - Installs Omarchy mode configs and the `ghost.background` plugin.
+      - Installs Caelestia config and end4 (illogical-impulse quickshell +
+        Hyprland scripts/config).
+      - Renders `@HOME@` placeholders in end4 config files for the current user.
+      - Installs mode helper scripts to `~/.local/bin` (`omarchy-mode-*`,
+        `caelestia*`, wallpaper helpers).
+      - Points Hyprland at the active mode (`omarchy` by default, or the saved
+        mode) via `mode.conf`/`mode.lua` symlinks.
+      - If the shell is running, rescans plugins, disables
+        `omarchy.background`, enables `ghost.background`, and restarts the
+        shell.
+
+   5. `steps/40-packages.sh` — packages
+      - Installs repo packages from `packages/repo.txt` with `pacman` (includes
+        `nautilus`, `foot`, `hyprpaper`, `dolphin`, `sublime-text-4`, `code`,
+        Wine deps, etc.).
+      - Re-asserts Nautilus as the default `inode/directory` handler after
+        Dolphin is installed.
+      - Builds `caelestia-shell` from the AUR PKGBUILD but rewrites its
+        `quickshell-git` dependency to `quickshell` (see note below), then adds
+        `caelestia-shell` to `IgnorePkg`.
+      - Installs AUR packages from `packages/aur.txt` with `yay`, skipping
+        `caelestia-shell`.
+      - Installs pipx packages from `packages/pipx.txt`.
+
+   6. `steps/50-apps.sh` — app payloads
+      - Restores **Aseprite** to `~/.local/share/aseprite`, links
+        `~/.local/bin/aseprite`, installs its desktop entry/icons.
+      - Restores **Casio fx-991ES PLUS C Emulator** into `~/.wine` (prefix
+        created with `wineboot` if missing), installs its MFC DLLs, imports the
+        bundled registry files, installs desktop entry/icons.
+      - Installs wallpaper-cycling helpers (`omarchy-theme-bg-next/prev`) to
+        `/usr/local/bin`.
+      - Refreshes desktop/icon caches. (No Antigravity payload.)
+
+   7. `steps/60-editors.sh` — editor settings
+      - Restores Sublime Text `Packages/User` settings.
+      - Restores VS Code `settings.json`, `keybindings.json`, and snippets.
+      - Installs VS Code extensions listed in `editors/vscode/extensions.txt`
+        with `code --install-extension` (the 1.4 GB extensions dir is not
+        shipped).
+
+4. **Finishes.** Log out and back in if anything still looks off.
+
+## What's in this repo / what is not
+
+In git:
+- `install.sh`, `bootstrap.sh`, `lib/`, `steps/`
+- Hyprland/Omarchy/Caelestia/end4 configs, theme, mode scripts
+- Small app helpers (`apps/nautilus`, `apps/omarchy-theme-bg`) *only when
+  present locally*; the full app payload is shipped as a release asset
+- VS Code settings/keybindings/snippets + `editors/vscode/extensions.txt`
+- Sublime settings
+
+Not in git (downloaded as release assets or kept local):
+- `apps.zip` — GitHub Release asset (`wallpapers` release). Contains Aseprite +
+  Casio + small app helpers. No Antigravity.
+- `wallpapers.zip` — GitHub Release asset (`wallpapers` release).
+- `editors/vscode/extensions/` — intentionally not shipped; extensions are
+  installed from `extensions.txt`.
+- `Items/`, `Items.zip` — personal data/credentials, never committed.
+
+## Notes
+
+- **Safety copies:** existing files replaced by the installer are copied under
+  `~/.local/state/omarchy-restore/<timestamp>`.
+- **Dry-run:** `./install.sh --dry-run -y` (or pass `--dry-run` through the
+  bootstrap command) prints actions without changing anything.
+- **Selective run:** `./install.sh --only desktop,hypr,theme` (steps:
+  `desktop`, `hypr`, `theme`, `modes`, `packages`, `apps`, `editors`).
+- **Public/private:** the command above works with no token when the repo and
+  release assets are public. For a private repo use `gh auth login` or
+  `GITHUB_TOKEN`.
+
+## Quickshell and Caelestia
+
+Omarchy ships `quickshell` (a git build). Caelestia's AUR package,
+`caelestia-shell`, declares a dependency on `quickshell-git`, which conflicts
+with `quickshell`. This backup avoids that:
+
+- `packages/repo.txt` keeps Omarchy's `quickshell`.
+- `steps/40-packages.sh` builds `caelestia-shell` from the AUR PKGBUILD with
+  that one dependency rewritten from `quickshell-git` to `quickshell`.
+- `caelestia-shell` is added to `IgnorePkg` in `/etc/pacman.conf`.
+
+Update Caelestia shell manually (not via `yay -Sua`):
+
+```bash
+caelestia-shell-update
+```
 
 ## Wallpaper rendering
 
@@ -115,31 +177,5 @@ service with hyprpaper support:
 - hyprpaper is handed the new still only after the wipe's outgoing frame is
   painted, which avoids both a start flash and an end flash.
 
-The Omarchy defaults re-enable hyprbars on every config load, so all three
-modes (omarchy, Caelestia, end4) disable it in their own `hypr.lua`, which
-loads last. `bar_color` is pinned to `rgb(1,1,1)` as a fallback in case it is
-ever re-enabled. `20-theme` also pins the skeleton wallpaper from `wallpapers/`
-after applying the theme.
-
-The Yaru purple icon theme is kept in every mode and for both light and dark
-themes: `20-yaru-purple` re-applies `Yaru-purple-dark` (dark) or `Yaru-purple`
-(light) after `omarchy-theme-set`, and the Caelestia/end4 post-activate scripts
-do the same so Nautilus keeps the icons after a mode switch.
-
-## Apps payload
-
-`apps/` is not committed to git. `apps.zip` is pushed as a GitHub Release
-asset (alongside `wallpapers.zip`). `install.sh` calls `fetch_apps` before
-app steps; it extracts `apps.zip` to `apps/`. Source order:
-`apps/`, `$APPS_ZIP`, `apps.zip`, `$APPS_ZIP_URL`, then the public release
-URL (plain `curl`, no auth for public repos), then `gh release download` as
-fallback. Defaults: `APPS_REPO=Bouzidi-Youssef/Backup`,
-`APPS_RELEASE_TAG=wallpapers`. The zip contains only Aseprite + Casio plus
-the small Nautilus and wallpaper-cycling payloads; no Antigravity.
-
-## VS Code extensions
-
-The 1.4 GB `editors/vscode/extensions/` tree is not shipped. Use
-`editors/vscode/extensions.txt` and `code --install-extension`. Step 60 runs
-`code --install-extension` for each non-comment line. `local.omarchy-theme`
-is left to Omarchy and not in the marketplace list.
+All three modes (omarchy, Caelestia, end4) disable hyprbars in their own
+`hypr.lua`. `bar_color` is pinned to `rgb(1,1,1)` as a fallback.
