@@ -1,20 +1,19 @@
 # VS Code extensions to install with `code --install-extension`.
-# Generated from the backed-up extension list; version-pinned not required.
-Bjarne.ethereal-omarchy
-Bjarne.hackerman-omarchy
-Bjarne.vantablack-omarchy
-Bjarne.white-theme
-BrianSuhit.anthropic-inspired-theme
-Catppuccin.catppuccin-vsc
-GitHub.github-vscode-theme
-TahaYVR.matteblack
+# Marketplace IDs, lowercased; not the local Omarchy theme.
 anotherglitchinthematrix.monochrome
 arcticicestudio.nord-visual-studio-code
+bjarne.ethereal-omarchy
+bjarne.hackerman-omarchy
+bjarne.vantablack-omarchy
+bjarne.white-theme
+briansuhit.anthropic-inspired-theme
+catppuccin.catppuccin-vsc
 chireia.darker-plus-material-red
 enkia.tokyo-night
 farigab.noctokai-theme
 formulahendry.code-runner
 ganevru.in-the-fog-theme
+github.github-vscode-theme
 jdinhlife.gruvbox
 jovejonovski.ocean-green
 miguelsolorio.symbols
@@ -33,6 +32,7 @@ openai.codex-audio
 qufiwefefwoyn.kanagawa
 reesew.everforest-theme
 rikkarth.ship-at-sea
-ritwickdey.LiveServer
+ritwickdey.liveserver
 sainnhe.everforest
-shadesOfBuntu.flexoki-light
+shadesofbuntu.flexoki-light
+tahayvr.matteblack
