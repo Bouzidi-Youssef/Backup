@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# omarchy:summary=Toggle between omarchy and zenities modes
+# omarchy:examples=omarchy mode toggle
+
+MODE_STATE="$HOME/.local/state/omarchy/mode"
+CURRENT_MODE=$(cat "$MODE_STATE" 2>/dev/null || echo "omarchy")
+
+if [[ "$CURRENT_MODE" == "omarchy" ]]; then
+  omarchy-mode-set zenities
+else
+  omarchy-mode-set omarchy
+fi

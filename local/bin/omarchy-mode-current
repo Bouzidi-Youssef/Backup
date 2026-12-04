@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# omarchy:summary=Show current mode
+# omarchy:examples=omarchy mode current
+
+MODE_FILE="$HOME/.local/state/omarchy/mode"
+
+if [[ -f $MODE_FILE ]]; then
+  cat "$MODE_FILE"
+else
+  echo "omarchy"
+fi

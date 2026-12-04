@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=fx-991ES PLUS C Emulator
+Exec=env "WINEPREFIX=@HOME@/.wine" wine "C:\\\\Program Files (x86)\\\\CASIO\\\\fx-ES PLUS Emulator Ver. 4\\\\fx-991ES PLUS C Emulator\\\\fx-991ES PLUS C Emulator.exe" ""
+Type=Application
+StartupNotify=true
+Icon=F0E6_NewShortcut2_C19B09892EA540D4A9FE823C6D5FF614.0
+StartupWMClass=fx-991es plus c emulator.exe

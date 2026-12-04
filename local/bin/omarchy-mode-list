@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# omarchy:summary=List available modes
+# omarchy:examples=omarchy mode list | omarchy mode set zenities
+
+MODES_DIR="$HOME/.config/omarchy/modes"
+
+if [[ -d $MODES_DIR ]]; then
+  find "$MODES_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort
+else
+  echo "No modes found"
+  exit 1
+fi

@@ -1,0 +1,58 @@
+#!/bin/bash
+
+# omarchy:summary=Switch to a desktop mode (omarchy/zenities)
+# omarchy:args=<mode-name>
+# omarchy:examples=omarchy mode set zenities
+
+MODE_NAME=$1
+MODES_DIR="$HOME/.config/omarchy/modes"
+MODE_PATH="$MODES_DIR/$MODE_NAME"
+MODE_STATE="$HOME/.local/state/omarchy/mode"
+MODE_CONF="$HOME/.config/hypr/mode.conf"
+BACKUP_DIR="$HOME/.config/.backup/omarchy"
+
+if [[ -z $MODE_NAME ]]; then
+  echo "Usage: omarchy-mode-set <mode-name>"
+  exit 1
+fi
+
+if [[ ! -d $MODE_PATH ]]; then
+  echo "Mode '$MODE_NAME' does not exist"
+  omarchy-mode-list
+  exit 1
+fi
+
+echo "Switching to mode: $MODE_NAME"
+
+# Run pre-deactivate for current mode
+CURRENT_MODE=$(cat "$MODE_STATE" 2>/dev/null || echo "omarchy")
+PRE_DEACTIVATE="$MODES_DIR/$CURRENT_MODE/pre-deactivate.sh"
+if [[ -f $PRE_DEACTIVATE ]]; then
+  echo "  Running pre-deactivate for '$CURRENT_MODE'..."
+  bash "$PRE_DEACTIVATE"
+fi
+
+# Update mode state
+echo "$MODE_NAME" > "$MODE_STATE"
+
+# Update hyprland mode.conf symlink (legacy) and mode.lua (quattro Lua)
+mkdir -p "$(dirname "$MODE_CONF")"
+ln -sf "$MODE_PATH/hypr.conf" "$MODE_CONF"
+# Quattro Lua: ~/.config/hypr/mode.lua is loaded by hyprland.lua if present
+MODE_LUA="$HOME/.config/hypr/mode.lua"
+if [[ -f $MODE_PATH/hypr.lua ]]; then
+  ln -sf "$MODE_PATH/hypr.lua" "$MODE_LUA"
+elif [[ -f $MODE_PATH/hypr.conf ]]; then
+  # No Lua version, ensure old mode.lua doesn't stale-override
+  rm -f "$MODE_LUA"
+fi
+hyprctl reload 2>/dev/null
+
+# Run post-activate for new mode
+POST_ACTIVATE="$MODE_PATH/post-activate.sh"
+if [[ -f $POST_ACTIVATE ]]; then
+  echo "  Running post-activate for '$MODE_NAME'..."
+  bash "$POST_ACTIVATE"
+fi
+
+echo "Mode switched to: $MODE_NAME"

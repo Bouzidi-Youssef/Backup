@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Step: desktop defaults that must exist before the theme is applied.
+#
+# New Omarchy installs ship Folio as the file manager and Foot as the terminal.
+# This setup uses Nautilus with the Yaru purple icons, and lets Omarchy's
+# default-terminal launcher pick Foot (or whatever xdg-terminals.list names
+# first). Folio and Nautilus both own org.freedesktop.FileManager1.service, so
+# Folio is removed before Nautilus is installed.
+#
+# This step runs before 10-hypr and 20-theme on purpose:
+#   * the dock is turned off here so the shell never shows it during the
+#     install or at the first login after it;
+#   * the Nautilus launch wrappers must be in /usr/local/bin before 10-hypr
+#     puts that directory first on PATH;
+#   * the Yaru theme hook must be installed before 20-theme runs
+#     omarchy-theme-set, which otherwise resets the icon theme to Adwaita;
+#   * hyprpaper must be installed before 30-modes enables the cloned
+#     ghost.background plugin, which starts it.
+#
+# sudo: required
+set -Eeuo pipefail
+
+# shellcheck source=../lib/common.sh
+source "${BACKUP_DIR:?BACKUP_DIR is not set}/lib/common.sh"
+
+APPS_DIR="$BACKUP_DIR/apps"
+HOOK_SRC="$BACKUP_DIR/config/omarchy/hooks/theme-set.d/20-yaru-purple"
+HOOK_DEST="$HOME/.config/omarchy/hooks/theme-set.d/20-yaru-purple"
+
+step "Desktop defaults (dock, file manager, terminal, wallpaper renderer)"
+
+# 1. Turn the dock off before anything else. omarchy-dock edits
+#    ~/.config/omarchy/shell.json and asks a running shell to reload it, so the
+#    setting is already in place for every later step and for the next login.
+#    OMARCHY_PATH is set in a logged-in session but not in a bare TTY, and
+#    omarchy-shell-config (sourced by omarchy-dock) requires it.
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+#    omarchy-dock also tries to un-minimize windows, and hyprctl prints
+#    "HYPRLAND_INSTANCE_SIGNATURE not set" to stdout when no Hyprland is
+#    running; that makes its jq helper complain. It is harmless, so keep the
+#    stderr quiet and never abort the install over the dock.
+if command -v omarchy-dock >/dev/null 2>&1; then
+  run omarchy-dock visibility off 2>/dev/null || warn "Could not disable the dock; continuing"
+else
+  warn "omarchy-dock not found; dock visibility left unchanged"
+fi
+
+# 2. Folio and Nautilus cannot coexist: both ship the same
+#    org.freedesktop.FileManager1.service file.
+if pacman -Qq 2>/dev/null | grep -Fx -- folio >/dev/null; then
+  info "Removing folio (conflicts with nautilus)..."
+  sudo_run pacman -R --noconfirm folio
+fi
+
+# 3. Nautilus and its Yaru icons, the "Open in Terminal" extension, Foot (the
+#    Omarchy default terminal), and hyprpaper (used by ghost.background).
+info "Installing nautilus, yaru icons, open-any-terminal, foot, hyprpaper..."
+sudo_run pacman -S --needed --noconfirm \
+  nautilus yaru-icon-theme nautilus-open-any-terminal foot hyprpaper
+
+# 4. Omarchy's menu and launchers call omarchy-launch-files{,-cwd}, which
+#    hardcode folio. Put Nautilus wrappers in /usr/local/bin; 10-hypr puts
+#    that directory ahead of $OMARCHY_PATH/bin on PATH.
+install_launcher_override() {
+  local name=$1 dest="/usr/local/bin/$1"
+  local src="$APPS_DIR/nautilus/$1"
+  [[ -f $src ]] || die "Missing nautilus launcher payload: $src"
+
+  if [[ -e $dest || -L $dest ]]; then
+    run sudo mkdir -p "$SAFETY_DIR/usr/local/bin"
+    run sudo cp -a -- "$dest" "$SAFETY_DIR/usr/local/bin/"
+  fi
+
+  run sudo install -m 755 -- "$src" "$dest"
+}
+
+[[ -d "$APPS_DIR/nautilus" ]] || die "Missing nautilus payload: $APPS_DIR/nautilus"
+install_launcher_override omarchy-launch-files
+install_launcher_override omarchy-launch-files-cwd
+
+# 5. Make Nautilus the default handler for directories.
+run xdg-mime default org.gnome.Nautilus.desktop inode/directory
+
+# 6. Install the theme-set hook now, so 20-theme cannot leave the icons on
+#    Adwaita. 30-modes installs the same hook again (identical file).
+if [[ -f $HOOK_SRC ]]; then
+  install_file "$HOOK_SRC" "$HOOK_DEST"
+  run chmod +x "$HOOK_DEST"
+else
+  warn "Missing Yaru theme hook: $HOOK_SRC"
+fi
+
+# 7. Apply the icon theme and the terminal choice to the running session.
+#    These need a session bus; from a TTY the hook applies them at login.
+if [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
+  case $(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null) in
+    "'prefer-dark'") yaru=Yaru-purple-dark ;;
+    *) yaru=Yaru-purple ;;
+  esac
+  run gsettings set org.gnome.desktop.interface icon-theme "$yaru"
+  # nautilus-open-any-terminal adds "Open in Terminal" (Ctrl+Alt+T); use the
+  # default terminal rather than its gnome-terminal default.
+  run gsettings set com.github.stunkymonkey.nautilus-open-any-terminal terminal foot
+  run "$HOOK_DEST"
+  run nautilus -q 2>/dev/null || true
+else
+  info "No session bus; Yaru purple and the Nautilus terminal choice apply at login"
+fi
+
+ok "Nautilus is the default file manager; Foot is the default terminal"

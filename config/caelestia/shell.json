@@ -1,0 +1,86 @@
+{
+    "appearance": {
+        "transparency": {
+            "enabled": false
+        }
+    },
+    "background": {
+        "enabled": true,
+        "wallpaperEnabled": true
+    },
+    "bar": {
+        "persistent": true,
+        "workspaces": {
+            "maxWindowIcons": 5,
+            "showWindows": true,
+            "windowIcons": [
+                {
+                    "flags": "i",
+                    "icon": "key",
+                    "regex": "1Password"
+                },
+                {
+                    "flags": "i",
+                    "icon": "key",
+                    "regex": "1password"
+                },
+                {
+                    "flags": "i",
+                    "icon": "web",
+                    "regex": "chromium"
+                },
+                {
+                    "flags": "i",
+                    "icon": "web",
+                    "regex": "chrome"
+                },
+                {
+                    "flags": "i",
+                    "icon": "code",
+                    "regex": "code"
+                },
+                {
+                    "flags": "i",
+                    "icon": "terminal",
+                    "regex": "foot"
+                },
+                {
+                    "flags": "i",
+                    "icon": "music_note",
+                    "regex": "spotify"
+                }
+            ]
+        }
+    },
+    "launcher": {
+        "favouriteApps": [
+        ],
+        "hiddenApps": [
+        ],
+        "showOnHover": false,
+        "useFuzzy": {
+            "actions": false,
+            "apps": false,
+            "schemes": false,
+            "variants": false,
+            "wallpapers": false
+        }
+    },
+    "notifs": {
+        "expire": true
+    },
+    "paths": {
+        "wallpaperDir": "~/Wallpapers"
+    },
+    "services": {
+        "defaultPlayer": "Spotify"
+    },
+    "utilities": {
+        "toasts": {
+            "capsLockChanged": false,
+            "configLoaded": false,
+            "kbLayoutChanged": false,
+            "numLockChanged": false
+        }
+    }
+}

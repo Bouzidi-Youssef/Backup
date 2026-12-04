@@ -1,0 +1,19 @@
+#!/bin/bash
+# Keep Catppuccin Mocha in VS Code when Omarchy theme is catppuccin-dark
+THEME="$1"
+if [[ $THEME == "catppuccin-dark" || $THEME == "catppuccin" ]]; then
+  # Ensure extension is installed
+  if command -v code >/dev/null 2>&1; then
+    if ! code --list-extensions 2>/dev/null | grep -Fxq "catppuccin.catppuccin-vsc"; then
+      code --install-extension catppuccin.catppuccin-vsc >/dev/null 2>&1 || true
+    fi
+  fi
+  for settings in "$HOME/.config/Code/User/settings.json" "$HOME/.config/Code - Insiders/User/settings.json" "$HOME/.config/VSCodium/User/settings.json"; do
+    [[ -f $settings ]] || continue
+    # Ensure workbench.colorTheme exists then set to Catppuccin Mocha
+    if ! grep -q '"workbench.colorTheme"' "$settings"; then
+      sed -i --follow-symlinks -E '0,/\{/{s/\{/{\ "workbench.colorTheme": "",/}' "$settings"
+    fi
+    sed -i --follow-symlinks -E 's|("workbench.colorTheme"[[:space:]]*:[[:space:]]*")[^"]*(")|\1Catppuccin Mocha\2|' "$settings"
+  done
+fi

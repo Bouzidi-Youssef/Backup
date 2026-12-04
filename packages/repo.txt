@@ -1,0 +1,115 @@
+# Packages available from the official Arch / Omarchy repositories.
+# Installed with: sudo pacman -S --needed
+# Already-present packages are skipped, so this list is safe to re-run.
+
+# --- Caelestia (caelestia-cli / caelestia-shell) ---
+aubio
+dart-sass
+dconf
+fish
+libnotify
+libqalculate
+lm_sensors
+python
+python-pillow
+swappy
+
+# --- quickshell ---
+# Keep Omarchy's git build of quickshell. Caelestia's AUR package asks for
+# quickshell-git, which conflicts with this package; 40-packages.sh builds
+# caelestia-shell from a patched PKGBUILD instead. extra/quickshell is the
+# tagged release and is not supported by Caelestia.
+quickshell
+
+# --- end4 / illogical-impulse ---
+bc
+cava
+cliphist
+cpptrace
+fuzzel
+geoclue
+gobject-introspection
+go-yq
+gtk4
+hyprshot
+jemalloc
+kdialog
+kirigami
+libadwaita
+libdbusmenu-gtk3
+libpipewire
+libportal-gtk4
+libsoup3
+matugen
+mesa
+pavucontrol-qt
+playerctl
+python-pipx
+qt6-5compat
+qt6-base
+qt6-declarative
+qt6-imageformats
+qt6-multimedia
+qt6-positioning
+qt6-quicktimeline
+qt6-sensors
+qt6-svg
+qt6-tools
+qt6-translations
+qt6-virtualkeyboard
+qt6-wayland
+songrec
+syntax-highlighting
+translate-shell
+ttf-cascadia-code-nerd
+# Omarchy itself depends on ttf-jetbrains-mono-nerd-basic, and that package
+# conflicts with the full ttf-jetbrains-mono-nerd (231 MiB vs 10 MiB, same
+# family). Keep the one Omarchy already requires instead of breaking it.
+ttf-material-symbols-variable
+upower
+uv
+wayland
+wf-recorder
+wget
+wtype
+xdg-desktop-portal
+xdg-user-dirs
+ydotool
+
+# --- applications referenced by the restored keybinds ---
+alacritty
+firefox
+kitty
+nautilus
+# Omarchy's default terminal and the wallpaper renderer used by the cloned
+# ghost.background plugin. 05-desktop installs both before the theme step, so
+# these are normally already present by the time this list is read.
+foot
+hyprpaper
+# Context menu / Ctrl+Alt+T "Open in Terminal" inside Nautilus; 05-desktop sets
+# its terminal to foot. (In the omarchy repo; also on AUR.)
+nautilus-open-any-terminal
+# Ubuntu's Yaru icon theme, incl. the Yaru-purple/Yaru-purple-dark variants;
+# 50-apps applies purple and the theme-set hook 20-yaru-purple keeps it applied.
+yaru-icon-theme
+
+# --- Wine / Windows apps ---
+wine
+winetricks
+
+# --- Editors: Sublime Text ---
+sublime-text-4
+
+# --- Casio (fx-991ES PLUS C) runtime support ---
+# Casio needs Wine; Wine needs Python for its helper tooling, and the Python
+# toolchain sits alongside Node/npm for the other app payloads.
+python
+nodejs
+npm
+
+# end4's own file manager. end4 pins org.kde.dolphin in its dock and uses it
+# from its shell, so install it for end4. Nautilus stays the system default for
+# inode/directory (SUPER+SHIFT+F and omarchy-launch-files) - 05-desktop sets
+# that before these packages, and 40-packages re-asserts it after installing
+# dolphin in case the KDE package touches the MIME defaults.
+dolphin

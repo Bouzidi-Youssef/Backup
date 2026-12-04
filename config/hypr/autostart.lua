@@ -1,0 +1,1 @@
+-- Extra autostart processes (empty, mode restore handled by default/hypr/autostart.lua)

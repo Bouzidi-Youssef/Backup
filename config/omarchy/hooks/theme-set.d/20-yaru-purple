@@ -1,0 +1,16 @@
+#!/bin/bash
+# Keep Ubuntu's Yaru purple icon theme after Omarchy applies a theme.
+#
+# omarchy-theme-set-gnome forces icon-theme back to Adwaita on every theme
+# switch. Re-apply the already-installed Yaru purple variant that matches the
+# active light/dark color scheme (ships inside the yaru-icon-theme package).
+set -u
+
+[[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] || exit 0
+
+case $(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null) in
+  "'prefer-dark'") theme=Yaru-purple-dark ;;
+  *) theme=Yaru-purple ;;
+esac
+
+gsettings set org.gnome.desktop.interface icon-theme "$theme"

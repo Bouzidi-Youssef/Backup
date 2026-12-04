@@ -1,0 +1,46 @@
+#!/bin/bash
+# Watches background dirs and warms thumbnail cache incrementally - avoids full stat scan on open
+set -euo pipefail
+
+WATCH_DIRS=()
+[[ -d "$HOME/.local/state/omarchy/current/theme/backgrounds" ]] && WATCH_DIRS+=("$HOME/.local/state/omarchy/current/theme/backgrounds")
+[[ -d "$HOME/.config/omarchy/backgrounds" ]] && WATCH_DIRS+=("$HOME/.config/omarchy/backgrounds")
+# also add theme-specific user dir if exists
+THEME_NAME=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null)
+if [[ -n "$THEME_NAME" && -d "$HOME/.config/omarchy/backgrounds/$THEME_NAME" ]]; then
+  WATCH_DIRS+=("$HOME/.config/omarchy/backgrounds/$THEME_NAME")
+fi
+
+# Build initial cache (only if dirs exist)
+for dir in "${WATCH_DIRS[@]}"; do
+  [[ -d "$dir" ]] || continue
+  omarchy-menu-images --cache-only --lazy-thumbnails "$dir" >/dev/null 2>&1 &
+done
+wait
+
+# Monitor for changes - only watch dirs that exist
+if [[ ${#WATCH_DIRS[@]} -eq 0 ]]; then
+  exit 0
+fi
+inotifywait -m -r -e create -e delete -e moved_to -e moved_from -e modify --format '%w%f' "${WATCH_DIRS[@]}" 2>/dev/null | while read -r changed; do
+  # debounce
+  sleep 1
+  # drain any pending events
+  while read -t 0.5 -r _; do :; done
+
+  # Invalidate fast signature by touching dir mtime is enough, but we force rebuild
+  for dir in "${WATCH_DIRS[@]}"; do
+    [[ -d "$dir" ]] || continue
+    # if changed file is inside dir, rebuild that dir's cache
+    if [[ "$changed" == "$dir"* ]]; then
+      parent=$(dirname "$changed")
+      # find the nearest watched dir
+      target="$dir"
+      if [[ -d "$parent" && "$parent" != "$dir" ]]; then
+        # if parent is a theme subdir, warm that subdir
+        target="$parent"
+      fi
+      omarchy-menu-images --cache-only --lazy-thumbnails "$target" >/dev/null 2>&1 &
+    fi
+  done
+done

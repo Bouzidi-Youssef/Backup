@@ -1,0 +1,23 @@
+# Personal data and credentials: never commit or upload these.
+Items/
+Items.zip
+
+# Wallpapers: wallpapers.zip is pushed as a GitHub Release asset, NOT committed
+# to git. fetch_wallpapers downloads it before any step that needs it.
+wallpapers/
+wallpapers.zip
+
+# Apps/editors payloads that can't go to GitHub as regular git objects.
+apps/aseprite/share/
+editors/vscode/extensions/
+
+# Generated/local noise
+*.log
+
+# Accidental local archives / generated artifacts: not part of the repo.
+apps.zip
+miscellaneous.zip
+
+# Embedded git repos; keep separate or add as real submodules.
+config/omarchy/plugins/io.github.aryan-techie.battery/
+editors/sublime/Packages/Catppuccin/

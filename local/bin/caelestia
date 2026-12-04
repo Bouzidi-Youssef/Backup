@@ -1,0 +1,19 @@
+#!/bin/bash
+# Wrapper for /usr/bin/caelestia to keep icon theme consistent after wallpaper changes
+REAL="/usr/bin/caelestia"
+# If no args, just pass through
+if [[ $# -eq 0 ]]; then
+  exec "$REAL" "$@"
+fi
+# Check if wallpaper subcommand is involved
+# Call real binary first
+"$REAL" "$@"
+RET=$?
+# If wallpaper was changed (wallpaper -r or -f), fix icon theme
+if [[ "$*" == *"wallpaper"* || "$*" == *"scheme"* ]]; then
+  gsettings set org.gnome.desktop.interface icon-theme "Yaru-purple" 2>/dev/null || true
+  gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark" 2>/dev/null || true
+  update-desktop-database ~/.local/share/applications 2>/dev/null || true
+  ~/.local/bin/kitty-theme-sync || true
+fi
+exit $RET

@@ -1,0 +1,13 @@
+// Settings in here override those in "Default/Preferences.sublime-settings",
+// and are overridden in turn by syntax-specific settings.
+{
+  "font_size": 12,
+  "font_face": "Jetbrains Mono",
+  "save_on_focus_lost": true,
+  "highlight_line": true,
+  "caret_style": "phase",
+    "line_padding_bottom": 1,
+  "line_padding_top": 1,
+  "theme": "Adaptive.sublime-theme",
+  "color_scheme": "Catppuccin Mocha.sublime-color-scheme",
+}

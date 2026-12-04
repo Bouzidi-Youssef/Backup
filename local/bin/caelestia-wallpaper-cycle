@@ -1,0 +1,45 @@
+#!/bin/bash
+# Cycle Caelestia wallpapers sequentially (sorted), like omarchy-theme-bg-next/prev
+# Usage: caelestia-wallpaper-cycle next|prev
+set -e
+DIR="${CAELESTIA_WALLPAPERS_DIR:-$HOME/Wallpapers}"
+STATE="$HOME/.local/state/caelestia/wallpaper/path.txt"
+
+# Collect sorted wallpapers (same extensions as wallpaperctl)
+mapfile -d '' -t WALLS < <(find -L "$DIR" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.bmp' -o -iname '*.gif' \) -print0 2>/dev/null | sort -z)
+if (( ${#WALLS[@]} == 0 )); then
+  echo "No wallpapers in $DIR" >&2
+  exit 1
+fi
+
+CUR=""
+if [[ -f "$STATE" ]]; then
+  CUR=$(cat "$STATE" 2>/dev/null || true)
+  # Resolve symlink target for comparison
+  CUR=$(realpath -m "$CUR" 2>/dev/null || echo "$CUR")
+fi
+
+IDX=-1
+for i in "${!WALLS[@]}"; do
+  W=$(realpath -m "${WALLS[$i]}" 2>/dev/null || echo "${WALLS[$i]}")
+  if [[ "$W" == "$CUR" ]]; then
+    IDX=$i
+    break
+  fi
+done
+
+case "${1:-next}" in
+  next) NEXT_IDX=$(( (IDX + 1) % ${#WALLS[@]} )) ;;
+  prev) NEXT_IDX=$(( (IDX - 1 + ${#WALLS[@]}) % ${#WALLS[@]} )) ;;
+  *) echo "Usage: $0 next|prev" >&2; exit 1 ;;
+esac
+
+NEXT="${WALLS[$NEXT_IDX]}"
+# Keep icon theme consistent (Papirus-Dark not installed breaks Document Viewer/eince in Yaru)
+caelestia wallpaper -f "$NEXT"
+# Ensure Yaru-purple stays after wallpaper change (caelestia may try to set Papirus-Dark)
+gsettings set org.gnome.desktop.interface icon-theme "Yaru-purple" 2>/dev/null || true
+gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark" 2>/dev/null || true
+# Also ensure DesktopEntries cache is fresh for next launcher open
+update-desktop-database ~/.local/share/applications 2>/dev/null || true
+exit 0

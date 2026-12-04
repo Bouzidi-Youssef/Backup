@@ -1,0 +1,5 @@
+repo=https://github.com/Luquatic/omarchy-catppuccin-dark
+branch=master
+commit=df2dc76
+captured=2026-10-24
+notes=Working tree copied with local edits. .git excluded. Backgrounds are stored once in Backup/wallpapers and linked at restore time.

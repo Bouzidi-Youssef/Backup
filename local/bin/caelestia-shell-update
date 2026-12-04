@@ -1,0 +1,65 @@
+#!/bin/bash
+# Rebuild caelestia-shell against Omarchy's quickshell.
+#
+# The AUR package depends on quickshell-git, which conflicts with Omarchy's
+# `quickshell` and makes `omarchy update` / `yay -Sua` stop on the conflict.
+# This rewrites that one dependency, builds the package, and keeps it out of
+# normal upgrades so the AUR version cannot put quickshell-git back.
+#
+# Run this yourself when you want a new Caelestia shell. `omarchy update` and
+# `yay -Sua` will deliberately skip caelestia-shell.
+set -Eeuo pipefail
+
+AUR_URL="https://aur.archlinux.org/caelestia-shell.git"
+BUILD_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/caelestia-shell-build"
+PACMAN_CONF=/etc/pacman.conf
+
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+info() { printf '==> %s\n' "$*"; }
+
+command -v git >/dev/null || die "git is required"
+command -v makepkg >/dev/null || die "makepkg is required (base-devel)"
+command -v qs >/dev/null || die "quickshell is not installed"
+
+# Make sure Omarchy's quickshell, not quickshell-git, is the provider.
+if ! pacman -Qq | grep -Fx -- quickshell >/dev/null; then
+  if pacman -Qq | grep -Fx -- quickshell-git >/dev/null; then
+    info "Replacing quickshell-git with Omarchy's quickshell."
+    remove=()
+    if pacman -Qq | grep -Fx -- caelestia-shell >/dev/null; then
+      remove+=(caelestia-shell)
+    fi
+    if pacman -Qq | grep -Fx -- caelestia-shell-debug >/dev/null; then
+      remove+=(caelestia-shell-debug)
+    fi
+    if (( ${#remove[@]} )); then
+      sudo pacman -R --noconfirm "${remove[@]}"
+    fi
+    sudo pacman -Rdd --noconfirm quickshell-git
+  fi
+  sudo pacman -S --needed --noconfirm quickshell
+fi
+
+# Keep caelestia-shell out of yay/pacman upgrades.
+if ! pacman-conf IgnorePkg 2>/dev/null | tr ' ' '\n' | grep -Fx -- caelestia-shell >/dev/null; then
+  info "Adding caelestia-shell to IgnorePkg."
+  sudo cp -a -- "$PACMAN_CONF" "$PACMAN_CONF.bak.$(date +%Y%m%d-%H%M%S)"
+  if grep -qE '^[[:space:]]*IgnorePkg[[:space:]]*=' "$PACMAN_CONF"; then
+    sudo sed -i -E "s/^([[:space:]]*IgnorePkg[[:space:]]*=.*)$/\\1 caelestia-shell/" "$PACMAN_CONF"
+  else
+    printf '\nIgnorePkg = caelestia-shell\n' | sudo tee -a "$PACMAN_CONF" >/dev/null
+  fi
+fi
+
+info "Fetching the AUR PKGBUILD..."
+rm -rf -- "$BUILD_DIR"
+git clone --depth 1 "$AUR_URL" "$BUILD_DIR"
+sed -i "s/'quickshell-git'/'quickshell'/" "$BUILD_DIR/PKGBUILD"
+if grep -q 'quickshell-git' "$BUILD_DIR/PKGBUILD"; then
+  die "caelestia-shell's PKGBUILD still depends on quickshell-git; its format changed."
+fi
+
+info "Building and installing caelestia-shell..."
+( cd "$BUILD_DIR" && makepkg -si --noconfirm )
+
+info "Done. caelestia-shell now depends on quickshell."

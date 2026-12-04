@@ -1,0 +1,28 @@
+# AUR packages. Installed with yay (Omarchy ships it).
+# One package per line; comments and blank lines are ignored.
+
+# Caelestia runtime
+caelestia-cli
+# caelestia-shell is built separately by 40-packages.sh from a patched
+# PKGBUILD (depends on quickshell, not quickshell-git).
+libcava
+python-materialyoucolor
+qt6-m3shapes-git
+ttf-rubik-vf
+
+# end4 fonts / GTK theme / logout menu
+adw-gtk-theme-git
+otf-space-grotesk
+ttf-readex-pro
+ttf-twemoji
+wlogout
+
+# end4's switchwall.sh uses mpvpaper for video wallpapers
+mpvpaper
+
+# Editor referenced by SUPER+SHIFT+V
+visual-studio-code-bin
+
+# mpvpaper is installed for end4's switchwall.sh only. Omarchy's own
+# omarchy-theme-bg-* scripts handle images, GIFs and video, so the backup
+# no longer ships overrides for them.

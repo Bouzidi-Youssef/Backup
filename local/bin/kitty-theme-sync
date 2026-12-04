@@ -1,0 +1,105 @@
+#!/bin/bash
+# Keep ~/.config/kitty/kitty-colors.conf in sync with Alacritty's active colors.
+# Alacritty is the source of truth, including any general.import theme files.
+set -euo pipefail
+
+CONFIG_DIR="$HOME/.config/kitty"
+OUT="$CONFIG_DIR/kitty-colors.conf"
+MASTER="$HOME/.local/share/kitty/kitty.conf"
+ALACRITTY="$HOME/.config/alacritty/alacritty.toml"
+
+mkdir -p "$CONFIG_DIR"
+
+# Safety net: if the main config is ever deleted by a mode switch, restore it.
+if [[ ! -f "$CONFIG_DIR/kitty.conf" && -f "$MASTER" ]]; then
+  cp "$MASTER" "$CONFIG_DIR/kitty.conf"
+fi
+
+if ! python3 - "$ALACRITTY" "$OUT" <<'PY'
+import pathlib
+import sys
+import tomllib
+
+config = pathlib.Path(sys.argv[1])
+out = pathlib.Path(sys.argv[2])
+
+
+def load(path, seen):
+    path = path.expanduser()
+    try:
+        path = path.resolve()
+    except OSError:
+        return {}
+    if path in seen or not path.is_file():
+        return {}
+    seen.add(path)
+    try:
+        data = tomllib.loads(path.read_text())
+    except Exception:
+        return {}
+    merged = {}
+    imports = data.get("general", {}).get("import", [])
+    if isinstance(imports, str):
+        imports = [imports]
+    for item in imports:
+        imported = pathlib.Path(item).expanduser()
+        if not imported.is_absolute():
+            imported = path.parent / imported
+        merged.update(load(imported, seen))
+    merged.update(data.get("colors", {}))
+    return merged
+
+
+colors = load(config, set())
+if not colors:
+    raise SystemExit(1)
+
+primary = colors.get("primary", {})
+normal = colors.get("normal", {})
+bright = colors.get("bright", {})
+cursor = colors.get("cursor", {})
+selection = colors.get("selection", {})
+
+
+def hx(value, default):
+    if not value:
+        return default
+    value = str(value).strip()
+    return value if value.startswith("#") else "#" + value
+
+
+names = ["black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"]
+term = [hx(normal.get(name), "#000000") for name in names]
+term += [hx(bright.get(name), "#ffffff") for name in names]
+bg = hx(primary.get("background"), "#000000")
+fg = hx(primary.get("foreground"), "#ffffff")
+
+lines = [
+    "# Generated from Alacritty colors",
+    f"foreground {fg}",
+    f"background {bg}",
+    f"selection_foreground {hx(selection.get('text'), fg)}",
+    f"selection_background {hx(selection.get('background'), term[4])}",
+    f"cursor {hx(cursor.get('cursor'), fg)}",
+    f"cursor_text_color {hx(cursor.get('text'), bg)}",
+    f"url_color {term[4]}",
+    f"active_border_color {term[4]}",
+    f"inactive_border_color {term[8]}",
+    f"active_tab_background {term[4]}",
+    f"active_tab_foreground {bg}",
+    f"inactive_tab_background {bg}",
+    f"inactive_tab_foreground {fg}",
+]
+lines += [f"color{i} {term[i]}" for i in range(16)]
+out.write_text("\n".join(lines) + "\n")
+PY
+then
+  # Fallback: use the active Omarchy theme's Kitty palette if Alacritty parsing fails.
+  THEME="$HOME/.local/state/omarchy/current/theme/kitty.conf"
+  if [[ -f "$THEME" ]]; then
+    cp "$THEME" "$OUT"
+  fi
+fi
+
+# Reload running Kitty instances without closing them.
+pkill -USR1 -x kitty 2>/dev/null || true

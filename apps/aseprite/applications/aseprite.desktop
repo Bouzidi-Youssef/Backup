@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Aseprite
+GenericName=Sprite Editor
+Comment=Animated sprite editor & pixel art tool
+Exec=aseprite %F
+Icon=aseprite
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;
+StartupNotify=true
+StartupWMClass=Aseprite
+MimeType=image/x-aseprite;image/x-aseprite-animation;

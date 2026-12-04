@@ -1,0 +1,28 @@
+#!/bin/bash
+# Watches org.gnome.desktop.background picture-uri and syncs to omarchy current background
+# So the built-in Nautilus "Set as Background" (libnautilus-image-properties.so) also works
+set -euo pipefail
+gsettings monitor org.gnome.desktop.background picture-uri 2>/dev/null | while read -r line; do
+  # line like: 'picture-uri' changed to 'file:///path/to/img.jpg'
+  uri=$(echo "$line" | sed -n "s/.*'\(file:\/\/[^']*\)'.*/\1/p")
+  [[ -z "$uri" ]] && continue
+  path=$(python3 -c "import urllib.parse,sys; print(urllib.parse.unquote(sys.argv[1].replace('file://','',1)))" "$uri" 2>/dev/null)
+  [[ -f "$path" ]] || continue
+  # Only set if different from current to avoid loop
+  current=$(readlink -f ~/.local/state/omarchy/current/background 2>/dev/null || true)
+  if [[ "$path" != "$current" ]]; then
+    omarchy-theme-bg-set "$path" >/dev/null 2>&1 &
+  fi
+done &
+# also watch dark variant
+gsettings monitor org.gnome.desktop.background picture-uri-dark 2>/dev/null | while read -r line; do
+  uri=$(echo "$line" | sed -n "s/.*'\(file:\/\/[^']*\)'.*/\1/p")
+  [[ -z "$uri" ]] && continue
+  path=$(python3 -c "import urllib.parse,sys; print(urllib.parse.unquote(sys.argv[1].replace('file://','',1)))" "$uri" 2>/dev/null)
+  [[ -f "$path" ]] || continue
+  current=$(readlink -f ~/.local/state/omarchy/current/background 2>/dev/null || true)
+  if [[ "$path" != "$current" ]]; then
+    omarchy-theme-bg-set "$path" >/dev/null 2>&1 &
+  fi
+done
+wait

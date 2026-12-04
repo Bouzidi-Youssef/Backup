@@ -1,0 +1,87 @@
+#!/bin/bash
+# Cycle the current theme's wallpaper, one step next or previous.
+#
+# Upstream omarchy-theme-bg-next builds its list from theme/backgrounds plus
+# ~/.config/omarchy/backgrounds/<theme> and compares raw paths against the
+# current link. Here those directories are symlinks (e.g. into ~/Wallpapers)
+# and the active wallpaper is linked to the symlink *target*, so raw string
+# matching always fails and cycling snaps back to the first entry. This
+# version canonicalizes every path with readlink -f, de-duplicates, sorts, and
+# picks the correct neighbour in both directions.
+set -u
+
+direction=${1:-next}   # next | prev
+
+THEME_NAME=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null || true)
+OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
+
+USER_BACKGROUNDS="$HOME/.config/omarchy/backgrounds/$THEME_NAME"
+THEME_BACKGROUNDS="$HOME/.local/state/omarchy/current/theme/backgrounds"
+PKG_BACKGROUNDS="$OMARCHY_PATH/themes/$THEME_NAME/backgrounds"
+USER_THEME_BACKGROUNDS="$HOME/.config/omarchy/themes/$THEME_NAME/backgrounds"
+CURRENT_BACKGROUND_LINK="$HOME/.local/state/omarchy/current/background"
+
+EXTS=(
+  -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.gif'
+  -o -iname '*.bmp' -o -iname '*.webp'
+  -o -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mov' -o -iname '*.webm'
+  -o -iname '*.mkv' -o -iname '*.avi'
+)
+
+# Collect candidates, canonicalize (resolves symlinks), then sort + unique.
+mapfile -d '' -t RAW < <(
+  find -L "$USER_BACKGROUNDS" "$THEME_BACKGROUNDS" "$PKG_BACKGROUNDS" "$USER_THEME_BACKGROUNDS" \
+    -maxdepth 1 -type f \( "${EXTS[@]}" \) -print0 2>/dev/null
+)
+
+CANON=()
+for f in "${RAW[@]}"; do
+  c=$(readlink -f -- "$f" 2>/dev/null) || continue
+  [[ -n $c && -f $c ]] && CANON+=("$c")
+done
+
+BACKGROUNDS=()
+if (( ${#CANON[@]} )); then
+  mapfile -d '' -t BACKGROUNDS < <(printf '%s\0' "${CANON[@]}" | sort -z -u)
+fi
+
+TOTAL=${#BACKGROUNDS[@]}
+
+if (( TOTAL == 0 )); then
+  omarchy-notification-send "$(omarchy-i18n theme.noBackground 2>/dev/null)" -t 2000 2>/dev/null || true
+  exit 0
+fi
+
+# Current background: prefer the shell's selection, fall back to the link;
+# canonicalize so it compares equal to the canonicalized list.
+CURRENT_BACKGROUND=$(omarchy-shell shell selectedBackground 2>/dev/null || true)
+if [[ -z $CURRENT_BACKGROUND && -L $CURRENT_BACKGROUND_LINK ]]; then
+  CURRENT_BACKGROUND=$(readlink "$CURRENT_BACKGROUND_LINK" 2>/dev/null || true)
+fi
+if [[ -n $CURRENT_BACKGROUND && -e $CURRENT_BACKGROUND ]]; then
+  CURRENT_BACKGROUND=$(readlink -f -- "$CURRENT_BACKGROUND" 2>/dev/null || printf '%s' "$CURRENT_BACKGROUND")
+fi
+
+INDEX=-1
+for i in "${!BACKGROUNDS[@]}"; do
+  if [[ ${BACKGROUNDS[$i]} == "$CURRENT_BACKGROUND" ]]; then
+    INDEX=$i
+    break
+  fi
+done
+
+if [[ $direction == "prev" ]]; then
+  if (( INDEX == -1 )); then
+    NEW_INDEX=$(( TOTAL - 1 ))
+  else
+    NEW_INDEX=$(( (INDEX - 1 + TOTAL) % TOTAL ))
+  fi
+else
+  if (( INDEX == -1 )); then
+    NEW_INDEX=0
+  else
+    NEW_INDEX=$(( (INDEX + 1) % TOTAL ))
+  fi
+fi
+
+omarchy-theme-bg-set "${BACKGROUNDS[$NEW_INDEX]}"

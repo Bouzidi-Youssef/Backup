@@ -1,0 +1,5 @@
+# pipx tools (installed per-user, no sudo).
+# wallpaperctl powers the motion-wallpaper hook and caelestia-wallpaper-cycle.
+# It is not published on PyPI (pipx install wallpaperctl fails with "not found
+# in the package registry"), so install it from its Git repository instead.
+git+https://github.com/ekollof/wallpaperctl.git
