@@ -1,4 +1,0 @@
-#!/bin/bash
-# Local override for Omarchy's omarchy-launch-files-cwd: open the active
-# terminal's directory in nautilus instead of folio.
-exec setsid uwsm-app -- nautilus "$(omarchy-cmd-terminal-cwd)"

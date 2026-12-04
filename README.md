@@ -112,3 +112,20 @@ The Yaru purple icon theme is kept in every mode and for both light and dark
 themes: `20-yaru-purple` re-applies `Yaru-purple-dark` (dark) or `Yaru-purple`
 (light) after `omarchy-theme-set`, and the Caelestia/end4 post-activate scripts
 do the same so Nautilus keeps the icons after a mode switch.
+
+## Apps payload
+
+`apps/` is not committed to git. `apps.zip` is pushed as a GitHub Release
+asset (alongside `wallpapers.zip`). `install.sh` calls `fetch_apps` before
+app steps; it extracts `apps.zip` to `apps/`. Source order:
+`apps/`, `$APPS_ZIP`, `apps.zip`, `$APPS_ZIP_URL`, then `gh release download
+-p apps.zip`. Optional env: `APPS_REPO`, `APPS_RELEASE_TAG` (default
+`wallpapers`), `GITHUB_TOKEN`. The zip contains only Aseprite + Casio plus
+the small Nautilus and wallpaper-cycling payloads; no Antigravity.
+
+## VS Code extensions
+
+The 1.4 GB `editors/vscode/extensions/` tree is not shipped. Use
+`editors/vscode/extensions.txt` and `code --install-extension`. Step 60 runs
+`code --install-extension` for each non-comment line. `local.omarchy-theme`
+is left to Omarchy and not in the marketplace list.

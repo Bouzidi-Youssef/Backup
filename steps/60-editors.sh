@@ -30,12 +30,21 @@ else
   warn "VS Code settings payload missing; skipping"
 fi
 
-if [[ -d "$EDITORS_DIR/vscode/extensions" ]]; then
-  info "Restoring VS Code extensions and installed themes..."
-  install_tree "$EDITORS_DIR/vscode/extensions" "$HOME/.vscode/extensions"
-  ok "VS Code extensions/themes restored"
+# Don't ship the 1.4 GB extensions tree. Ship a list and install from the
+# marketplace with `code --install-extension`.
+if [[ -f "$EDITORS_DIR/vscode/extensions.txt" ]]; then
+  if command -v code >/dev/null 2>&1; then
+    info "Installing VS Code extensions from extensions.txt..."
+    while IFS= read -r ext || [[ -n $ext ]]; do
+      [[ -z $ext || $ext == \#* ]] && continue
+      run code --install-extension "$ext"
+    done < "$EDITORS_DIR/vscode/extensions.txt"
+    ok "VS Code extensions installed"
+  else
+    warn "code not found; install VS Code first, then re-run step 60"
+  fi
 else
-  warn "VS Code extensions payload missing; skipping"
+  warn "VS Code extensions list missing; skipping"
 fi
 
 if [[ -d "$EDITORS_DIR/vscode/snippets" ]]; then

@@ -271,3 +271,120 @@ fetch_wallpapers() {
   [[ -z $downloaded ]] || rm -f "$downloaded"
   info "Wallpapers extracted to $dest"
 }
+
+# fetch_apps
+# Ensure $BACKUP_DIR/apps/ exists, extracting apps.zip before any step that
+# needs app payloads. apps.zip is NOT committed to git; it is published as a
+# GitHub Release asset (alongside wallpapers.zip). On a private repo,
+# downloading needs `gh` auth (or APPS_ZIP_URL + GITHUB_TOKEN).
+#
+# Source order:
+#   1. $BACKUP_DIR/apps/                 already unzipped
+#   2. $APPS_ZIP                         explicit path to an apps zip
+#   3. $BACKUP_DIR/apps.zip              a zip sitting in the backup (not in git)
+#   4. $APPS_ZIP_URL                     downloaded with curl, then extracted
+#   5. GitHub Release asset apps.zip via `gh release download -p apps.zip`
+#
+# Optional env:
+#   APPS_REPO         owner/repo for `gh -R` (default: infer from origin)
+#   APPS_RELEASE_TAG  release tag (default: wallpapers, or latest if empty is used explicitly)
+#   GITHUB_TOKEN / GH_TOKEN  bearer token for curl APPS_ZIP_URL downloads
+fetch_apps() {
+  local backup_dir=${BACKUP_DIR:?BACKUP_DIR is not set}
+  local dest="$backup_dir/apps"
+  local zip="${APPS_ZIP:-}"
+  local url="${APPS_ZIP_URL:-}"
+  local repo_zip="$backup_dir/apps.zip"
+  local repo="${APPS_REPO:-}"
+  local tag="${APPS_RELEASE_TAG-wallpapers}"
+  local token="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+  local tmp downloaded="" src
+
+  # 1. already unzipped?
+  if [[ -d $dest ]] && [[ -n $(find "$dest" -mindepth 1 -print -quit 2>/dev/null) ]]; then
+    return 0
+  fi
+
+  # dry-run: report source, change nothing.
+  if (( DRY_RUN )); then
+    if [[ -n $zip && -f $zip ]]; then
+      printf '%s[dry-run]%s extract apps zip %q -> %q\n' "$C_DIM" "$C_RESET" "$zip" "$dest"
+    elif [[ -f $repo_zip ]]; then
+      printf '%s[dry-run]%s extract apps zip %q -> %q\n' "$C_DIM" "$C_RESET" "$repo_zip" "$dest"
+    elif [[ -n $url ]]; then
+      printf '%s[dry-run]%s curl -fL %q -o <tmp>\n' "$C_DIM" "$C_RESET" "$url"
+      printf '%s[dry-run]%s extract downloaded apps zip -> %q\n' "$C_DIM" "$C_RESET" "$dest"
+    elif command -v gh >/dev/null 2>&1; then
+      printf '%s[dry-run]%s gh release download -p apps.zip%s%s -> <tmp>\n' "$C_DIM" "$C_RESET" \
+        "${repo:+ -R $repo}" "${tag:+ $tag}"
+      printf '%s[dry-run]%s extract downloaded apps zip -> %q\n' "$C_DIM" "$C_RESET" "$dest"
+    else
+      die "No apps: need $dest/, $repo_zip, APPS_ZIP, APPS_ZIP_URL, or a GitHub Release asset apps.zip (gh)"
+    fi
+    return 0
+  fi
+
+  # resolve a zip source
+  if [[ -n $zip ]]; then
+    [[ -f $zip ]] || die "APPS_ZIP not found: $zip"
+    zip=$zip
+  elif [[ -f $repo_zip ]]; then
+    zip=$repo_zip
+  elif [[ -n $url ]]; then
+    require_cmd curl
+    downloaded=$(mktemp "${TMPDIR:-/tmp}/apps.XXXXXX.zip")
+    info "Downloading apps: $url"
+    local curl_args=(-fL --retry 3 --retry-delay 1 -o "$downloaded")
+    [[ -n $token ]] && curl_args+=(-H "Authorization: Bearer $token")
+    if ! curl "${curl_args[@]}" "$url"; then
+      rm -f "$downloaded"
+      die "Failed to download apps zip: $url"
+    fi
+    [[ -s $downloaded ]] || { rm -f "$downloaded"; die "Downloaded apps zip is empty"; }
+    zip=$downloaded
+  else
+    if command -v gh >/dev/null 2>&1; then
+      downloaded=$(mktemp "${TMPDIR:-/tmp}/apps.XXXXXX.zip")
+      local args=(release download -p apps.zip -O "$downloaded" --clobber)
+      [[ -n $repo ]] && args+=(-R "$repo")
+      [[ -n $tag ]] && args+=("$tag")
+      info "Downloading apps.zip release asset"
+      if ! (cd "$backup_dir" && gh "${args[@]}"); then
+        rm -f "$downloaded"
+        die "Failed to download apps.zip release asset (is gh authenticated? is it pushed? try APPS_RELEASE_TAG=... or APPS_REPO=...)"
+      fi
+      [[ -s $downloaded ]] || { rm -f "$downloaded"; die "Downloaded apps zip is empty"; }
+      zip=$downloaded
+    else
+      die "No apps: need $dest/, $repo_zip, APPS_ZIP, APPS_ZIP_URL, or a GitHub Release asset apps.zip (install gh)"
+    fi
+  fi
+
+  require_cmd unzip
+  if ! unzip -tq "$zip" >/dev/null 2>&1; then
+    [[ -z $downloaded ]] || rm -f "$downloaded"
+    die "Apps zip is corrupt: $zip"
+  fi
+
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/apps.XXXXXX")
+  if ! unzip -q -o "$zip" -d "$tmp"; then
+    rm -rf "$tmp"
+    [[ -z $downloaded ]] || rm -f "$downloaded"
+    die "Failed to extract apps zip: $zip"
+  fi
+
+  # locate the source inside the zip: `apps/` or bare files at top level.
+  src=$tmp
+  [[ -d $tmp/apps ]] && src="$tmp/apps"
+
+  mkdir -p "$dest"
+  if ! cp -a "$src"/. "$dest"/; then
+    rm -rf "$tmp"
+    [[ -z $downloaded ]] || rm -f "$downloaded"
+    die "Failed to populate $dest"
+  fi
+
+  rm -rf "$tmp"
+  [[ -z $downloaded ]] || rm -f "$downloaded"
+  info "Apps extracted to $dest"
+}

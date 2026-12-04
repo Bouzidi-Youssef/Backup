@@ -176,6 +176,10 @@ main() {
     fi
   fi
 
+  # Apps are needed by step 5/50; wallpapers by step 20. Get the assets first,
+  # before any step that depends on them runs.
+  fetch_apps
+
   # Wallpapers are needed by step 20 (and anything that follows); get the
   # wallpaper zip first, before any step that depends on it runs.
   fetch_wallpapers

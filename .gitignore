@@ -7,15 +7,15 @@ Items.zip
 wallpapers/
 wallpapers.zip
 
-# Apps/editors payloads that can't go to GitHub as regular git objects.
-apps/aseprite/share/
+# Apps payload is pushed as apps.zip release asset; apps/ is extracted at install.
+apps/
+apps.zip
 editors/vscode/extensions/
 
 # Generated/local noise
 *.log
 
 # Accidental local archives / generated artifacts: not part of the repo.
-apps.zip
 miscellaneous.zip
 
 # Embedded git repos; keep separate or add as real submodules.
