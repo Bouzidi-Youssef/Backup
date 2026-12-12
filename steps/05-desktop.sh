@@ -79,10 +79,14 @@ fi
 
 # 4. Omarchy's menu and launchers call omarchy-launch-files{,-cwd}, which
 #    hardcode folio. Put Nautilus wrappers in /usr/local/bin; 10-hypr puts
-#    that directory ahead of $OMARCHY_PATH/bin on PATH.
+#    that directory ahead of $OMARCHY_PATH/bin on PATH. The wrappers are
+#    tracked in launchers/nautilus/ so fixes (such as --new-window) do not
+#    depend on the downloadable apps payload; fall back to that payload for
+#    older checkouts.
 install_launcher_override() {
   local name=$1 dest="/usr/local/bin/$1"
-  local src="$APPS_DIR/nautilus/$1"
+  local src="$BACKUP_DIR/launchers/nautilus/$1"
+  [[ -f $src ]] || src="$APPS_DIR/nautilus/$1"
   [[ -f $src ]] || die "Missing nautilus launcher payload: $src"
 
   if [[ -e $dest || -L $dest ]]; then
@@ -93,7 +97,6 @@ install_launcher_override() {
   run sudo install -m 755 -- "$src" "$dest"
 }
 
-[[ -d "$APPS_DIR/nautilus" ]] || die "Missing nautilus payload: $APPS_DIR/nautilus"
 install_launcher_override omarchy-launch-files
 install_launcher_override omarchy-launch-files-cwd
 

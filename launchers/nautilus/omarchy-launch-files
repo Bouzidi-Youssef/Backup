@@ -1,0 +1,10 @@
+#!/bin/bash
+# Local override for Omarchy's omarchy-launch-files.
+# Omarchy 4.6 hardcodes folio; this setup uses nautilus, which replaces folio
+# because both packages ship org.freedesktop.FileManager1.service.
+# Omarchy prepends $OMARCHY_PATH/bin to PATH, so hypr/hyprland.lua re-orders
+# PATH to put /usr/local/bin first; this wrapper then wins over Omarchy's.
+#
+# --new-window: Nautilus otherwise raises its existing window, so the file
+# manager keybind could only ever have one window open.
+exec setsid uwsm-app -- nautilus --new-window "$@"

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Local override for Omarchy's omarchy-launch-files-cwd: open the active
+# terminal's directory in nautilus instead of folio. --new-window keeps every
+# keypress in its own window instead of raising the existing one.
+exec setsid uwsm-app -- nautilus --new-window "$(omarchy-cmd-terminal-cwd)"
