@@ -187,8 +187,10 @@ fetch_wallpapers() {
     token=$(gh auth token 2>/dev/null) || token=""
   fi
 
-  # 1. already unzipped?
+  # 1. already unzipped? Reuse it: neither apps/ nor wallpapers/ is in git, so
+  #    a rerun finds the previous extraction and must not download 500 MB again.
   if [[ -d $dest ]] && [[ -n $(find "$dest" -mindepth 1 -print -quit 2>/dev/null) ]]; then
+    info "Wallpapers already extracted in $dest; skipping download"
     return 0
   fi
 
@@ -300,8 +302,10 @@ fetch_apps() {
     token=$(gh auth token 2>/dev/null) || token=""
   fi
 
-  # 1. already unzipped?
+  # 1. already unzipped? Reuse it, exactly as for wallpapers: the extracted
+  #    payload is not tracked by git, so a rerun should not fetch apps.zip again.
   if [[ -d $dest ]] && [[ -n $(find "$dest" -mindepth 1 -print -quit 2>/dev/null) ]]; then
+    info "Apps already extracted in $dest; skipping download"
     return 0
   fi
 
