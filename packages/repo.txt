@@ -86,9 +86,9 @@ nautilus
 # these are normally already present by the time this list is read.
 foot
 hyprpaper
-# Context menu / Ctrl+Alt+T "Open in Terminal" inside Nautilus; 05-desktop sets
-# its terminal to foot. (In the omarchy repo; also on AUR.)
-nautilus-open-any-terminal
+# Context menu / Ctrl+Alt+T "Open in Terminal" inside Nautilus lives on the AUR
+# (nautilus-open-any-terminal in aur.txt); pacman cannot install it. 05-desktop
+# installs it with yay and sets its terminal to foot.
 # Ubuntu's Yaru icon theme, incl. the Yaru-purple/Yaru-purple-dark variants;
 # 50-apps applies purple and the theme-set hook 20-yaru-purple keeps it applied.
 yaru-icon-theme

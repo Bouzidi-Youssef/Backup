@@ -52,11 +52,26 @@ if pacman -Qq 2>/dev/null | grep -Fx -- folio >/dev/null; then
   sudo_run pacman -R --noconfirm folio
 fi
 
-# 3. Nautilus and its Yaru icons, the "Open in Terminal" extension, Foot (the
-#    Omarchy default terminal), and hyprpaper (used by ghost.background).
-info "Installing nautilus, yaru icons, open-any-terminal, foot, hyprpaper..."
+# 3. Nautilus and its Yaru icons, Foot (the Omarchy default terminal), and
+#    hyprpaper (used by ghost.background).
+info "Installing nautilus, yaru icons, foot, hyprpaper..."
 sudo_run pacman -S --needed --noconfirm \
-  nautilus yaru-icon-theme nautilus-open-any-terminal foot hyprpaper
+  nautilus yaru-icon-theme foot hyprpaper
+
+#    The "Open in Terminal" extension (nautilus-open-any-terminal) is an AUR
+#    package that pulls python-nautilus; the official repos do not carry it, so
+#    pacman -S would fail with "target not found". Install it with yay, the same
+#    way 40-packages installs AUR packages. It is also in packages/aur.txt so a
+#    later rerun keeps it present.
+if pacman -Qq 2>/dev/null | grep -Fx -- nautilus-open-any-terminal >/dev/null; then
+  info "nautilus-open-any-terminal already installed"
+else
+  info "Installing nautilus-open-any-terminal from the AUR..."
+  if (( ! DRY_RUN )); then
+    require_cmd yay
+  fi
+  run yay -S --needed --noconfirm nautilus-open-any-terminal
+fi
 
 # 4. Omarchy's menu and launchers call omarchy-launch-files{,-cwd}, which
 #    hardcode folio. Put Nautilus wrappers in /usr/local/bin; 10-hypr puts

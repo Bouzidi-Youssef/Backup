@@ -20,6 +20,11 @@ wlogout
 # end4's switchwall.sh uses mpvpaper for video wallpapers
 mpvpaper
 
+# Nautilus "Open in Terminal" (Ctrl+Alt+T) extension. 05-desktop installs it
+# before applying the terminal=foot setting; this entry keeps it on reruns.
+# It is AUR-only, so it must never go in repo.txt.
+nautilus-open-any-terminal
+
 # Editor referenced by SUPER+SHIFT+V
 visual-studio-code-bin
 
