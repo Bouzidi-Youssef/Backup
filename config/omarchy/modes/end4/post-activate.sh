@@ -39,14 +39,9 @@ pkill hyprsunset 2>/dev/null || true
 # Ensure end4 config has automatic:false (already set) — force reload by touching config
 touch ~/.config/illogical-impulse/config.json 2>/dev/null || true
 
-# 3. Icon theme — keep the Yaru purple set in every mode and both light/dark
-#    schemes (Nautilus reads this global key). Yaru-purple-dark is the dark
-#    variant; Yaru-purple is the light one.
-case $(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null) in
-  "'prefer-dark'") yaru_icons=Yaru-purple-dark ;;
-  *) yaru_icons=Yaru-purple ;;
-esac
-gsettings set org.gnome.desktop.interface icon-theme "$yaru_icons" 2>/dev/null || true
+# 3. Icon theme — keep Nautilus on the Yaru colour that matches the active
+#    Omarchy theme, in every mode and both light/dark schemes.
+"$HOME/.local/bin/omarchy-yaru-icons" 2>/dev/null || true
 gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark" 2>/dev/null || true
 nautilus -q 2>/dev/null || true
 

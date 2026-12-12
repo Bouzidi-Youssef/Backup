@@ -37,8 +37,8 @@ esac
 NEXT="${WALLS[$NEXT_IDX]}"
 # Keep icon theme consistent (Papirus-Dark not installed breaks Document Viewer/eince in Yaru)
 caelestia wallpaper -f "$NEXT"
-# Ensure Yaru-purple stays after wallpaper change (caelestia may try to set Papirus-Dark)
-gsettings set org.gnome.desktop.interface icon-theme "Yaru-purple" 2>/dev/null || true
+# Re-apply the Yaru colour matching the theme (caelestia may try to set Papirus-Dark)
+~/.local/bin/omarchy-yaru-icons 2>/dev/null || true
 gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark" 2>/dev/null || true
 # Also ensure DesktopEntries cache is fresh for next launcher open
 update-desktop-database ~/.local/share/applications 2>/dev/null || true

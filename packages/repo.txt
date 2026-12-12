@@ -89,8 +89,9 @@ hyprpaper
 # Context menu / Ctrl+Alt+T "Open in Terminal" inside Nautilus lives on the AUR
 # (nautilus-open-any-terminal in aur.txt); pacman cannot install it. 05-desktop
 # installs it with yay and sets its terminal to foot.
-# Ubuntu's Yaru icon theme, incl. the Yaru-purple/Yaru-purple-dark variants;
-# 50-apps applies purple and the theme-set hook 20-yaru-purple keeps it applied.
+# Ubuntu's Yaru icon theme, incl. the colour variants (Yaru-purple, Yaru-blue,
+# Yaru-olive, ...). 05-desktop installs it and the theme-set hook
+# 20-yaru-icons keeps the colour matched to the active theme.
 yaru-icon-theme
 
 # --- Wine / Windows apps ---

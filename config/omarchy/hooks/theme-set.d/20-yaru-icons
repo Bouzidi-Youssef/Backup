@@ -1,0 +1,11 @@
+#!/bin/bash
+# Keep Nautilus on the Yaru icon colour that matches the active theme.
+#
+# omarchy-theme-set-gnome forces icon-theme back to Adwaita on every theme
+# switch. omarchy-yaru-icons picks the Yaru variant that suits the theme
+# (Catppuccin mauve, Gruvbox green, Nord blue, and so on) and re-applies it.
+set -u
+
+[[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] || exit 0
+
+exec "$HOME/.local/bin/omarchy-yaru-icons" "${1:-}"

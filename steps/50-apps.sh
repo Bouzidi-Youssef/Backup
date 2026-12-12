@@ -73,8 +73,8 @@ fi
 
 # --- Nautilus as the default file manager -----------------------------------
 # Handled in 05-desktop, before the theme is applied: folio removal, the
-# nautilus package, the Yaru purple hook, and the omarchy-launch-files{,-cwd}
-# wrappers all live there.
+# nautilus package, the theme-matched Yaru icon hook, and the
+# omarchy-launch-files{,-cwd} wrappers all live there.
 
 # --- Wallpaper cycling (SUPER+UP / SUPER+DOWN in the omarchy mode) ----------
 # Omarchy 4.6's omarchy-theme-bg-next compares raw paths against

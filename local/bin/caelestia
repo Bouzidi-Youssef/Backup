@@ -11,7 +11,8 @@ fi
 RET=$?
 # If wallpaper was changed (wallpaper -r or -f), fix icon theme
 if [[ "$*" == *"wallpaper"* || "$*" == *"scheme"* ]]; then
-  gsettings set org.gnome.desktop.interface icon-theme "Yaru-purple" 2>/dev/null || true
+  # Keep the Yaru icon colour matched to the active Omarchy theme.
+  ~/.local/bin/omarchy-yaru-icons 2>/dev/null || true
   gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark" 2>/dev/null || true
   update-desktop-database ~/.local/share/applications 2>/dev/null || true
   ~/.local/bin/kitty-theme-sync || true

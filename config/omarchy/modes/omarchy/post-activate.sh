@@ -44,8 +44,9 @@ if [[ -n $THEME_NAME ]]; then
   done
   if [[ -f ~/.config/kitty/kitty-colors.conf.omarchy-bak ]]; then rm -f ~/.config/kitty/kitty-colors.conf.omarchy-bak 2>/dev/null; fi
   omarchy-theme-set-gnome 2>/dev/null &
-  # omarchy-theme-set-gnome resets GTK icons to Adwaita; restore Yaru after it.
-  (sleep 0.5; "$HOME/.config/omarchy/hooks/theme-set.d/20-yaru-purple" 2>/dev/null || true) &
+  # omarchy-theme-set-gnome resets GTK icons to Adwaita; restore the
+  # theme-matched Yaru set after it.
+  (sleep 0.5; "$HOME/.local/bin/omarchy-yaru-icons" 2>/dev/null || true) &
   (sleep 0.2; nautilus -q 2>/dev/null || true) &
   (omarchy-restart-terminal 2>/dev/null; pkill -USR1 foot 2>/dev/null || true) &
   (omarchy-restart-btop 2>/dev/null) &

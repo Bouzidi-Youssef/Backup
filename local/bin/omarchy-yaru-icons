@@ -1,0 +1,301 @@
+#!/usr/bin/env bash
+# omarchy-yaru-icons
+#
+# Set the Yaru icon theme to the colour that suits an Omarchy theme, so
+# Nautilus and the rest of GTK follow the desktop colours.
+#
+# Installed in ~/.local/bin by the restore backup. The theme-set hook
+# config/omarchy/hooks/theme-set.d/20-yaru-icons calls it on every theme
+# switch, because omarchy-theme-set-gnome otherwise resets icons to Adwaita.
+#
+# Usage:
+#   omarchy-yaru-icons [--print] [theme-name]
+#
+# With no theme name, the active theme is used. --print writes the chosen
+# Yaru icon theme and changes nothing.
+set -Eeuo pipefail
+
+PRINT=0
+THEME=""
+THEME_GIVEN=0
+
+usage() {
+  cat <<EOF
+Usage: $(basename "$0") [--print] [theme-name]
+
+Print or apply the Yaru icon colour that matches an Omarchy theme.
+With no theme name, the active theme is used.
+EOF
+}
+
+die_usage() {
+  printf '%s\n' "$*" >&2
+  usage >&2
+  exit 2
+}
+
+while (($#)); do
+  case $1 in
+    --print | -p) PRINT=1 ;;
+    -h | --help) usage; exit 0 ;;
+    -*) die_usage "Unknown option: $1" ;;
+    *)
+      [[ -z $THEME ]] || die_usage "Only one theme name is accepted."
+      THEME=$1
+      THEME_GIVEN=1
+      ;;
+  esac
+  shift
+done
+
+if [[ -z $THEME ]]; then
+  THEME=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null || true)
+fi
+if [[ -z $THEME ]]; then
+  printf 'omarchy-yaru-icons: no theme name and no current theme\n' >&2
+  exit 1
+fi
+
+slug=${THEME,,}
+
+# Stock Omarchy themes, mapped to the Yaru colour that carries their signature:
+# Catppuccin's mauve, Gruvbox's green, Nord's frost blue, Rose Pine's teal,
+# and so on. Neutral/grey themes get Yaru-sage, the least saturated variant.
+# Keep this table in step with /usr/share/omarchy/themes.
+declare -A THEME_COLOR=(
+  [anduril-bluechip]=blue
+  [catppuccin]=purple
+  [catppuccin-latte]=purple
+  [ethereal]=purple
+  [everforest]=sage
+  [flexoki-light]=blue
+  [gruvbox]=olive
+  [hackerman]=olive
+  [jade-horse]=prussiangreen
+  [kanagawa]=blue
+  [last-horizon]=wartybrown
+  [lumon]=blue
+  [lupine]=purple
+  [matte-black]=yellow
+  [miasma]=olive
+  [nord]=blue
+  [retro-82]=yellow
+  [ristretto]=Yaru
+  [rose-pine]=prussiangreen
+  [solitude]=sage
+  [starship]=yellow
+  [tokyo-night]=blue
+  [vantablack]=sage
+  [white]=sage
+)
+
+color=${THEME_COLOR[$slug]:-}
+
+# User copies such as catppuccin-mocha, rose-pine-dawn or gruvbox-light:
+# strip a mode suffix, then try a known theme prefix.
+if [[ -z $color ]]; then
+  base=$slug
+  case $base in
+    *-dark | *-mocha | *-frappe | *-macchiato | *-moon | *-night) base=${base%-*} ;;
+    *-light | *-latte | *-dawn | *-day) base=${base%-*} ;;
+  esac
+  color=${THEME_COLOR[$base]:-}
+fi
+if [[ -z $color ]]; then
+  case $slug in
+    anduril*) color=blue ;;
+    catppuccin*) color=purple ;;
+    ethereal*) color=purple ;;
+    everforest*) color=sage ;;
+    flexoki*) color=blue ;;
+    gruvbox*) color=olive ;;
+    hackerman*) color=olive ;;
+    jade-horse*) color=prussiangreen ;;
+    kanagawa*) color=blue ;;
+    last-horizon*) color=wartybrown ;;
+    lumon*) color=blue ;;
+    lupine*) color=purple ;;
+    matte-black*) color=yellow ;;
+    miasma*) color=olive ;;
+    nord*) color=blue ;;
+    retro-82*) color=yellow ;;
+    ristretto*) color=Yaru ;;
+    rose-pine*) color=prussiangreen ;;
+    solitude*) color=sage ;;
+    starship*) color=yellow ;;
+    tokyo-night*) color=blue ;;
+    vantablack*) color=sage ;;
+    white*) color=sage ;;
+  esac
+fi
+
+# Locate the theme's colors.toml so the mode (light/dark) and, for an unknown
+# theme, its signature colour can be read.
+colors_file=""
+if command -v omarchy-theme-dir >/dev/null 2>&1; then
+  theme_dir=$(omarchy-theme-dir "$THEME" 2>/dev/null || true)
+  if [[ -n $theme_dir && -f $theme_dir/colors.toml ]]; then
+    colors_file="$theme_dir/colors.toml"
+  fi
+fi
+if [[ -z $colors_file ]]; then
+  for theme_dir in \
+    "$HOME/.config/omarchy/themes/$THEME" \
+    "${OMARCHY_PATH:-/usr/share/omarchy}/themes/$THEME"; do
+    if [[ -f $theme_dir/colors.toml ]]; then
+      colors_file="$theme_dir/colors.toml"
+      break
+    fi
+  done
+fi
+# Only borrow the active theme's palette when the active theme is the subject.
+# For a named theme that is not installed, its slug is a better clue than the
+# colours of whatever happens to be on screen.
+if [[ -z $colors_file ]] && (( ! THEME_GIVEN )); then
+  current="$HOME/.local/state/omarchy/current/theme/colors.toml"
+  [[ -f $current ]] && colors_file=$current
+fi
+
+theme_color_key() {
+  local key=$1 value=""
+  [[ -n $colors_file ]] || return 0
+  if command -v omarchy-theme-color >/dev/null 2>&1; then
+    value=$(omarchy-theme-color --file "$colors_file" "$key" 2>/dev/null || true)
+  fi
+  if [[ -z $value ]]; then
+    value=$(sed -n \
+      "s/^[[:space:]]*$key[[:space:]]*=[[:space:]]*\"\(#[0-9A-Fa-f]\{6\}\)\".*/\1/p" \
+      "$colors_file" | head -1)
+  fi
+  printf '%s\n' "$value"
+}
+
+mode=""
+if [[ -n $colors_file ]]; then
+  if command -v omarchy-theme-color >/dev/null 2>&1; then
+    mode=$(omarchy-theme-color --file "$colors_file" mode 2>/dev/null || true)
+  fi
+  if [[ -z $mode ]]; then
+    mode=$(sed -n 's/^[[:space:]]*mode[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
+      "$colors_file" | head -1)
+  fi
+fi
+if [[ -z $mode ]]; then
+  case $slug in
+    *-light | *-latte | *-dawn | *-day) mode=light ;;
+    *) mode=dark ;;
+  esac
+fi
+
+# Unknown theme: pick the Yaru colour nearest to its icon mark or accent.
+nearest_yaru() {
+  local hex=${1#\#}
+  awk -v hex="$hex" '
+    function hexval(s,   i, ch, v) {
+      v = 0
+      for (i = 1; i <= length(s); i++) {
+        ch = tolower(substr(s, i, 1))
+        v = v * 16 + index("0123456789abcdef", ch) - 1
+      }
+      return v
+    }
+    function rgb(h, out,   i) {
+      for (i = 1; i <= 3; i++) out[i] = hexval(substr(h, (i - 1) * 2 + 1, 2))
+    }
+    BEGIN {
+      n = split("Yaru d85828 blue 2484e4 magenta bc64bc olive 649424 " \
+                "prussiangreen 4c9090 purple 8878dc red dc5068 sage 7c8c7f " \
+                "wartybrown a08064 yellow b07c24", p, " ")
+      rgb(hex, q)
+      best = "Yaru"
+      bestd = -1
+      for (i = 1; i <= n; i += 2) {
+        rgb(p[i + 1], c)
+        dr = q[1] - c[1]
+        dg = q[2] - c[2]
+        db = q[3] - c[3]
+        d = 2 * dr * dr + 4 * dg * dg + 3 * db * db
+        if (bestd < 0 || d < bestd) {
+          bestd = d
+          best = p[i]
+        }
+      }
+      print best
+    }
+  ' </dev/null
+}
+
+if [[ -z $color ]]; then
+  signature=""
+  for key in icon_mark accent blue magenta green; do
+    signature=$(theme_color_key "$key")
+    [[ -n $signature ]] && break
+  done
+  if [[ -n $signature ]]; then
+    color=$(nearest_yaru "$signature")
+  fi
+fi
+color=${color:-Yaru}
+
+if [[ $color == Yaru ]]; then
+  if [[ $mode == light ]]; then
+    icon_theme=Yaru
+  else
+    icon_theme=Yaru-dark
+  fi
+else
+  if [[ $mode == light ]]; then
+    icon_theme="Yaru-$color"
+  else
+    icon_theme="Yaru-$color-dark"
+  fi
+fi
+
+icon_theme_exists() {
+  local name=$1 dir
+  local -a dirs
+  [[ -d ${XDG_DATA_HOME:-$HOME/.local/share}/icons/$name ]] && return 0
+  IFS=: read -r -a dirs <<<"${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for dir in "${dirs[@]}"; do
+    [[ -d $dir/icons/$name ]] && return 0
+  done
+  [[ -d /usr/share/icons/$name ]] && return 0
+  return 1
+}
+
+# If the chosen variant is not installed, fall back to plain Yaru rather than
+# leaving the desktop with a missing icon theme.
+if ! icon_theme_exists "$icon_theme"; then
+  if [[ $mode == light ]]; then
+    icon_theme=Yaru
+  else
+    icon_theme=Yaru-dark
+  fi
+fi
+
+# Without the package there is nothing to select. --print reports that as an
+# error; the theme-set hook warns and leaves the current icons alone.
+if ! icon_theme_exists "$icon_theme"; then
+  if (( PRINT )); then
+    printf 'omarchy-yaru-icons: yaru-icon-theme is not installed\n' >&2
+    exit 1
+  fi
+  printf 'omarchy-yaru-icons: yaru-icon-theme is not installed; leaving icons alone\n' >&2
+  exit 0
+fi
+
+if (( PRINT )); then
+  printf '%s\n' "$icon_theme"
+  exit 0
+fi
+
+# gsettings needs a session bus. In a TTY or a chroot, leave the setting for
+# the next real session instead of emitting dconf warnings.
+[[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]] || exit 0
+command -v gsettings >/dev/null 2>&1 || exit 0
+
+current=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null || true)
+current=${current//\'/}
+[[ $current == "$icon_theme" ]] && exit 0
+
+gsettings set org.gnome.desktop.interface icon-theme "$icon_theme"

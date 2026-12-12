@@ -38,14 +38,9 @@ killall eww 2>/dev/null || true
 # 2.5 Close utilities/sidebar that may auto-open on pipewire initial sync (right side brightness/volume sliders) — retry 4x over 3s
 ( for i in 1 2 3 4 5 6; do sleep 0.7; for d in utilities dashboard sidebar osd; do v=$(qs -c caelestia ipc call drawers isOpen "$d" 2>/dev/null | tr -d '\n\r '); [ "$v" = "1" ] || [ "$v" = "true" ] && qs -c caelestia ipc call drawers toggle "$d" 2>/dev/null || true; done; done ) &
 
-# 3. Icon theme — keep the Yaru purple set in every mode and both light/dark
-#    schemes (Nautilus reads this global key). Yaru-purple-dark is the dark
-#    variant; Yaru-purple is the light one.
-case $(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null) in
-  "'prefer-dark'") yaru_icons=Yaru-purple-dark ;;
-  *) yaru_icons=Yaru-purple ;;
-esac
-gsettings set org.gnome.desktop.interface icon-theme "$yaru_icons" 2>/dev/null || true
+# 3. Icon theme — keep Nautilus on the Yaru colour that matches the active
+#    Omarchy theme, in every mode and both light/dark schemes.
+"$HOME/.local/bin/omarchy-yaru-icons" 2>/dev/null || true
 gsettings set org.gnome.desktop.interface gtk-theme "Adwaita-dark" 2>/dev/null || true
 nautilus -q 2>/dev/null || true
 

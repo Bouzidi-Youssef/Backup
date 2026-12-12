@@ -34,7 +34,9 @@ asks for `sudo` once, then keeps it alive for the rest of the install.
 - Turns the Omarchy dock off.
 - Switches the file manager to Nautilus (removing Folio, which cannot coexist
   with it).
-- Installs the Yaru purple icon theme to match the desktop colours.
+- Installs the Yaru icon theme for Nautilus and keeps its colour matched to
+  the active theme (purple for Catppuccin, olive for Gruvbox, blue for Nord,
+  and so on), including on every theme and mode switch.
 - Makes Foot the terminal used by the file manager and terminal keybinds.
 - Installs hyprpaper as the wallpaper renderer.
 
